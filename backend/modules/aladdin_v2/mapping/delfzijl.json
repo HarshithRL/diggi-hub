@@ -1,0 +1,69 @@
+{
+  "_about": "EBP Delfzijl: workbook cells (2025 Cost Analysis [blocks], sheet BLOCKS) -> Databricks keys. Read by plants.mapping('delfzijl').",
+  "cc_items": {
+    "_rule": "cell -> [method, cost-centre patterns]. act = minus activity credits (cost elements 9010000*); res = BW result (all cost elements except 903* assessment credits).",
+    "E7": ["act", ["7460610211"]], "E10": ["act", ["7460610221"]], "E13": ["act", ["7460610231"]],
+    "I16": ["act", ["7460610311"]], "I23": ["act", ["7460610331"]],
+    "M13": ["act", ["7460610411"]], "M16": ["act", ["7460610461"]], "M19": ["act", ["7460610471"]],
+    "Q7": ["res", ["7460613400", "7460613401"]], "Q10": ["res", ["7460613404"]],
+    "Q13": ["res", ["7460613405"]], "Q16": ["res", ["7460613408", "7460613409"]],
+    "Q19": ["res", ["7460613402", "7460613403", "7460613406", "7460003002"]],
+    "Q22": ["res", ["7460613412", "7460613411"]], "Q25": ["res", ["7460ALPR"]],
+    "Q28": ["res", ["7460613410"]],
+    "U7": ["res", ["7460004001"]], "U10": ["res", ["7460004002"]], "U13": ["res", ["7460004004"]],
+    "U16": ["res", ["7460004102"]], "U19": ["res", ["7460004202"]], "U22": ["res", ["7460004209"]],
+    "Y7": ["res", ["7460INVD*"]], "Y10": ["res", ["7460IPT*"]], "Y13": ["res", ["7460STRE*"]],
+    "Y16": ["res", ["7460VAMI6*"]], "Y19": ["res", ["7460VAMIPA"]], "Y22": ["res", ["7460VAMI0*"]]
+  },
+  "residual_items": ["Y25"],
+  "raw_item_groups": {"A7": "Synthetic gypsum", "A10": "Recycle gypsum", "A16": "Paper"},
+  "raw_other_cell": "A19",
+  "packaging_cell": "A23",
+  "copa_outside": {
+    "Transport to customers": "Measure Act Transport To Customers",
+    "Purchase price var.": "Measure Act Price Related Var",
+    "Occupation var.": "Measure Act Occupation Variance",
+    "Allocation to Inventory": "Measure Act Alloc Variances Inv",
+    "Technical claims": "Measure Act Technical Claims"
+  },
+  "copa_blocks": {
+    "Indirect Production Charges": ["Measure Act Plant Overheads", "Measure Act Alloc Ind Prod Inv"],
+    "Logistic charges": ["Measure Act Logistic Charges"],
+    "Miscellaneous var.": ["Measure Act Miscellaneous Varian"]
+  },
+  "matrix_columns": {
+    "_rule": "Matrix column -> L3 nodes of dbx_dim_cost_element_hierarchy (the workbook's 1000E* nodes; workbook sub-nodes such as 1000ELABSAL roll up to their L3 parent). '*' takes every other node.",
+    "Labour": ["1000ELAB"],
+    "Energy": ["1000EENE"],
+    "Maintenance": ["1000EMAI", "1000EHMA", "1000EGAR"],
+    "Depreciation & rent": ["1000EDEP", "1000EREN"],
+    "Services & fees": ["1000ESER", "1000EFEE", "1000EITC", "1000ECOM", "1000EADV", "1000ETRA", "1000EOFF", "1000EINS"],
+    "Materials & consumables": ["1000ECON", "1000ESAM", "1000EPURA", "1000ESCR", "1000EENV"],
+    "Other": ["*"]
+  },
+  "scrap": {
+    "_rule": "SFC waste (dbx_fact_sfc_waste) for these work centres; waste m2 is valued at the average PCO cost per gross m2 = sum of the workbook PCO data inputs (energy + raw materials, AC amount 2025) / workbook gross m2 (Volume sheet).",
+    "sfc_workcenters": ["DE01"],
+    "pco_inputs": [
+      {"name": "Electricity", "kind": "energy", "eur": 790314.67, "volume": 1938223.777, "pco": 407.752, "unit": "per MWh", "cell": "'PCO data'!C4"},
+      {"name": "Gas", "kind": "energy", "eur": 8171164.83, "volume": 140853215.162, "pco": 58.0119, "unit": "per MWh", "cell": "'PCO data'!C5"},
+      {"name": "Synthetic gypsum", "kind": "material", "eur": 6054686.9, "volume": 140187236.775, "pco": 43.19, "unit": "per ton", "cell": "'PCO data'!C7"},
+      {"name": "Recycle gypsum", "kind": "material", "eur": 170220.83, "volume": 18368000, "pco": 9.2672, "unit": "per ton", "cell": "'PCO data'!C8"},
+      {"name": "Paper", "kind": "material", "eur": 4909120.66, "volume": 7335323.88, "pco": 669.2439, "unit": "per ton", "cell": "'PCO data'!C9"},
+      {"name": "Aluminiumfoil", "kind": "material", "eur": 0, "volume": 0, "pco": 0, "unit": "per ton", "cell": "'PCO data'!C10"},
+      {"name": "Capsil", "kind": "material", "eur": 164158.94, "volume": 1148768.11, "pco": 142.9, "unit": "per ton", "cell": "'PCO data'!C11"},
+      {"name": "Fiber Glass", "kind": "material", "eur": 222662.17, "volume": 129141.7, "pco": 1724.1694, "unit": "per ton", "cell": "'PCO data'!C12"},
+      {"name": "Fluidizer", "kind": "material", "eur": 273312.45, "volume": 449527, "pco": 608.0001, "unit": "per ton", "cell": "'PCO data'!C13"},
+      {"name": "Foam", "kind": "material", "eur": 80569.36, "volume": 57760, "pco": 1394.8989, "unit": "per ton", "cell": "'PCO data'!C14"},
+      {"name": "Glue", "kind": "material", "eur": 48007.19, "volume": 55849, "pco": 859.5891, "unit": "per ton", "cell": "'PCO data'!C15"},
+      {"name": "Ink", "kind": "material", "eur": 20304.35, "volume": 434.81, "pco": 46697.0631, "unit": "per ton", "cell": "'PCO data'!C16"},
+      {"name": "Lignosulfonat", "kind": "material", "eur": 72852.31, "volume": 75573, "pco": 963.9992, "unit": "per ton", "cell": "'PCO data'!C17"},
+      {"name": "Potassium sulfat", "kind": "material", "eur": 344091.86, "volume": 503500, "pco": 683.3999, "unit": "per ton", "cell": "'PCO data'!C18"},
+      {"name": "Retarder", "kind": "material", "eur": 53199.84, "volume": 16625, "pco": 3199.9904, "unit": "per ton", "cell": "'PCO data'!C19"},
+      {"name": "Silicon oil", "kind": "material", "eur": 82322.52, "volume": 58505.132, "pco": 1407.0991, "unit": "per ton", "cell": "'PCO data'!C20"},
+      {"name": "Starch", "kind": "material", "eur": 239765.12, "volume": 458442, "pco": 522.9999, "unit": "per ton", "cell": "'PCO data'!C21"},
+      {"name": "Vinyl", "kind": "material", "eur": 0, "volume": 0, "pco": 0, "unit": "per ton", "cell": "'PCO data'!C22"},
+      {"name": "Wax emulsion", "kind": "material", "eur": 14631.54, "volume": 10182, "pco": 1437.0006, "unit": "per ton", "cell": "'PCO data'!C23"}
+    ]
+  }
+}

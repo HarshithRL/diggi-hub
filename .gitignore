@@ -1,0 +1,50 @@
+# Track only backend, agent_server, frontend, packages, config, and test
+# (plus this file and .gitattributes). Ignore everything else.
+/*
+!/.gitignore
+!/.gitattributes
+!/backend/
+!/backend/**
+!/agent_server/
+!/agent_server/**
+# The App launcher (app.yaml command); the rest of scripts/ is local tooling.
+!/scripts/
+/scripts/*
+!/scripts/serve_app.py
+!/frontend/
+!/frontend/**
+!/packages/
+!/packages/**
+!/databricks.yml
+!/app.yaml
+!/requirements.txt
+!/test/
+!/test/**
+
+# Generated files inside the tracked folders
+frontend/node_modules/
+backend/**/__pycache__/
+backend/**/*.pyc
+agent_server/**/__pycache__/
+agent_server/**/*.pyc
+packages/**/__pycache__/
+packages/**/*.egg-info/
+packages/**/build/
+packages/**/.pytest_cache/
+test/**/__pycache__/
+test/**/*.pyc
+
+.pgsql/
+.venv/
+.prj_kb/
+.codegraph/
+start-dev.ps1
+stop-dev.ps1
+
+# Dot-directories at any depth. .gitignore and .gitattributes are files, so they stay.
+.*/
+.spec/
+
+**/__pycache__/
+**/*.pyc
+CLAUDE.md

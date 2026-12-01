@@ -1,0 +1,579 @@
+/* Aladdin dashboard home: Diggibyte glass tokens */
+
+.ala-home {
+  --ala-page: transparent;
+  --ala-rail: var(--glass);
+  --ala-card: var(--glass);
+  --ala-border: var(--edge);
+  --ala-ink: var(--ink);
+  --ala-muted: var(--muted);
+  --ala-muted-2: var(--ink-2);
+  --ala-accent: var(--otext);
+  --ala-warn: var(--warn);
+  --ala-chip: var(--tint);
+  --ala-chip-border: var(--line);
+  --ala-input: var(--tint);
+  --ala-pip: var(--ink);
+  --ala-pip-todo: var(--line);
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--ala-ink);
+  font-family: var(--text);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ala-home-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.ala-home-date {
+  margin: 0;
+  color: var(--ala-muted);
+  font-size: 13px;
+}
+
+.ala-home-head h1 {
+  margin: 2px 0 0;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.ala-home-tagline {
+  margin: 6px 0 0;
+  color: var(--ala-muted);
+  font-size: 14px;
+}
+
+.ala-home-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.ala-home-kpis > div {
+  padding: 14px 16px;
+  border: 1px solid var(--ala-border);
+  border-radius: 12px;
+  background: var(--ala-card);
+}
+
+.ala-home-kpis dt {
+  font-size: 12px;
+  color: var(--ala-muted);
+  font-weight: 500;
+}
+
+.ala-home-kpis dd {
+  margin: 6px 0 0;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ala-home-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  background: var(--ala-accent);
+  color: var(--brand-ink);
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ala-home-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: stretch;
+}
+
+.ala-home-card {
+  background: var(--ala-card);
+  border: 1px solid var(--ala-border);
+  border-radius: 12px;
+  padding: 20px 22px;
+  min-width: 0;
+}
+
+.ala-home-row > .ala-home-card:first-child {
+  flex: 2 1 520px;
+}
+
+.ala-home-row > .ala-home-card:last-child {
+  flex: 1 1 320px;
+}
+
+.ala-home-card h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.ala-home-card-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ala-home-count {
+  font-size: 12px;
+  color: var(--ala-muted-2);
+  background: var(--ala-chip);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ala-home-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ala-home-card-head p {
+  margin: 2px 0 0;
+  color: var(--ala-muted);
+  font-size: 13px;
+}
+
+.ala-home-more {
+  color: var(--ala-muted-2);
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ala-home-attn {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.ala-home-attn li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--ala-border);
+}
+
+.ala-home-attn li:last-child {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+
+.ala-home-attn-icon {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 10px;
+  background: var(--ala-chip);
+  color: var(--ala-muted-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ala-home-attn-icon.is-warn {
+  background: color-mix(in srgb, var(--ala-warn) 12%, transparent);
+  color: var(--ala-warn);
+}
+
+.ala-home-attn-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.ala-home-attn-copy span {
+  display: block;
+}
+
+.ala-home-attn-copy span:first-child {
+  font-weight: 500;
+}
+
+.ala-home-attn-copy span:last-child {
+  color: var(--ala-muted);
+  font-size: 13px;
+}
+
+.ala-home-empty {
+  margin: 16px 0 4px;
+  color: var(--ala-muted);
+  font-size: 13px;
+}
+
+.ala-home-ghost {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 12px;
+  background: var(--ala-input);
+  border: 1px solid var(--ala-chip-border);
+  border-radius: 8px;
+  color: var(--ala-ink);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.ala-home-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ala-home-ask-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ala-home-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  background: var(--ala-chip);
+  border: 1px solid var(--ala-chip-border);
+  border-radius: 999px;
+  color: var(--ala-muted-2);
+  font-size: 12px;
+}
+
+.ala-home-ask-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 6px 0 12px;
+  background: var(--ala-input);
+  border: 1px solid var(--ala-chip-border);
+  border-radius: 10px;
+}
+
+.ala-home-ask-field input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  color: var(--ala-ink);
+  font: inherit;
+  outline: none;
+}
+
+.ala-home-ask-field button {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ala-ink);
+  border: 0;
+  border-radius: 8px;
+  color: var(--ala-page);
+  cursor: pointer;
+}
+
+.ala-home-ask-field button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.ala-home-prompts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ala-home-prompts button {
+  text-align: left;
+  padding: 8px 12px;
+  background: transparent;
+  border: 1px solid var(--ala-chip-border);
+  border-radius: 8px;
+  color: var(--ala-muted-2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ala-home-recent {
+  border-top: 1px solid var(--ala-border);
+  padding-top: 12px;
+}
+
+.ala-home-recent p {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--ala-muted);
+}
+
+.ala-home-recent a {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  color: var(--ala-muted-2);
+  text-decoration: none;
+  font-size: 13px;
+}
+
+.ala-home-recent a span:first-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ala-home-recent a span:last-child {
+  color: var(--ala-muted);
+  flex: none;
+}
+
+.ala-home-stages {
+  display: flex;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.ala-home-stages > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.ala-home-stage-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--ala-pip-todo);
+}
+
+.ala-home-stage-bar.is-on {
+  background: var(--ala-pip);
+}
+
+.ala-home-stages p {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--ala-muted-2);
+}
+
+.ala-home-stages strong {
+  color: var(--ala-ink);
+  font-weight: 600;
+}
+
+.ala-home-table-wrap {
+  overflow-x: auto;
+  margin-top: 12px;
+}
+
+.ala-home-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 520px;
+}
+
+.ala-home-table th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--ala-muted);
+  font-size: 12px;
+  padding: 10px 12px 10px 0;
+  border-bottom: 1px solid var(--ala-border);
+}
+
+.ala-home-table th:last-child,
+.ala-home-table td:last-child {
+  text-align: right;
+  padding-right: 0;
+}
+
+.ala-home-table td {
+  padding: 12px 12px 12px 0;
+  border-bottom: 1px solid var(--ala-border);
+  color: var(--ala-muted-2);
+  font-size: 13px;
+  vertical-align: middle;
+}
+
+.ala-home-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.ala-home-table td:first-child a {
+  display: block;
+  color: var(--ala-ink);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.ala-home-table td:first-child span {
+  color: var(--ala-muted);
+  font-size: 12px;
+}
+
+.ala-home-table td:nth-child(2) {
+  color: var(--ala-ink);
+}
+
+.ala-home-pips {
+  display: inline-flex;
+  gap: 3px;
+  margin-right: 10px;
+  vertical-align: middle;
+}
+
+.ala-home-pips span {
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ala-pip-todo);
+}
+
+.ala-home-pips span.is-done {
+  background: var(--ala-pip);
+}
+
+.ala-home-pips span.is-current {
+  background: var(--ala-muted);
+}
+
+.ala-home-pips span.is-warn {
+  background: var(--ala-warn);
+}
+
+.ala-home-hint {
+  color: var(--ala-muted);
+}
+
+.ala-home-hint.is-warn {
+  color: var(--ala-warn);
+}
+
+.ala-home-hint.is-muted {
+  color: var(--ala-muted);
+}
+
+.ala-home-spend {
+  margin: 12px 0 0;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.ala-home-spend-line {
+  margin: 2px 0 0;
+  color: var(--ala-muted);
+  font-size: 13px;
+}
+
+.ala-home-vendors-label {
+  margin: 18px 0 8px;
+  font-size: 12px;
+  color: var(--ala-muted);
+}
+
+.ala-home-cats,
+.ala-home-vendors {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ala-home-cats li > span:first-child,
+.ala-home-vendors li > span:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.ala-home-cats li > span:first-child span:first-child,
+.ala-home-vendors li > span:first-child span:first-child {
+  font-weight: 500;
+}
+
+.ala-home-cats li > span:first-child span:last-child,
+.ala-home-vendors li > span:first-child span:last-child {
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+
+.ala-home-vendor-bar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--ala-pip-todo);
+  margin-top: 6px;
+  overflow: hidden;
+}
+
+.ala-home-cats .ala-home-vendor-bar span {
+  background: var(--ala-accent);
+}
+
+.ala-home-vendor-bar span {
+  display: block;
+  height: 100%;
+  background: var(--ala-pip);
+}
+
+.ala-home-vendors li:nth-child(2) .ala-home-vendor-bar span {
+  background: var(--ala-muted-2);
+}
+
+.ala-home-vendors li:nth-child(n + 3) .ala-home-vendor-bar span {
+  background: var(--ala-muted);
+}
+
+@media (max-width: 900px) {
+  .ala-home-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Diggibyte glass cards */
+.ala-home .ala-home-kpis > div,
+.ala-home .ala-home-card {
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+}
+.ala-home .ala-home-card { border-radius: var(--r-lg); }

@@ -1,0 +1,11 @@
+# Dev and test tools. Run from the worktree root:
+#   .venv\Scripts\python.exe -m pip install -r test\requirements-dev.txt
+-r ../backend/requirements.txt
+-r ../agent_server/requirements.txt
+pytest>=8
+pytest-asyncio>=0.23
+ruff>=0.6
+-e packages/platform-databricks
+-e packages/platform-database
+-e packages/platform-graph-api
+-e packages/platform-models

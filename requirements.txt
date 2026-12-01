@@ -1,0 +1,3 @@
+# Databricks Apps install this file from the app root.
+-r backend/requirements.txt
+-r agent_server/requirements.txt

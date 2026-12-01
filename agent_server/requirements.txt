@@ -1,0 +1,15 @@
+# agent_server: the LangGraph agent behind the module chat (FastAPI on 127.0.0.1:8001).
+# Installed with the app: the root requirements.txt includes this file.
+fastapi==0.165.0
+uvicorn==0.54.0
+httpx==0.28.1
+httpx2==2.16.2
+langchain==1.5.0
+langchain-core==1.8.1
+langchain-openai==1.8.0
+langgraph==1.2.22
+langgraph-checkpoint==4.3.2
+langgraph-checkpoint-postgres==3.2.1
+openai==3.52.0
+pydantic==2.14.3
+PyYAML==6.0.3

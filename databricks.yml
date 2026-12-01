@@ -1,0 +1,114 @@
+# Diggi Hub as a Databricks App (Diggibyte workspace).
+# Build the frontend first: `npm run build` in frontend/.
+#   $env:DATABRICKS_CONFIG_PROFILE = "diggibyte"
+#   databricks bundle validate --strict -t D
+#   databricks bundle deploy -t D
+#
+# Lakebase project: projects/ds-hub (this bundle attaches; it does not declare postgres_projects).
+bundle:
+  name: ds-hub
+  engine: direct
+
+sync:
+  include:
+    - app.yaml
+    - databricks.yml
+    - requirements.txt
+    - frontend/dist/**
+    - backend/**
+    - agent_server/**
+    - scripts/serve_app.py
+    - packages/**
+  exclude:
+    - frontend/node_modules/**
+    - ".*"
+    - ".*/**"
+    - "**/.*"
+    - "**/.*/**"
+    - "**/__pycache__/**"
+    - "**/*.pyc"
+    - "**/.pytest_cache/**"
+
+variables:
+  lakebase_branch:
+    description: Lakebase branch resource path for Diggi Hub.
+  lakebase_database:
+    description: Lakebase database resource path for Diggi Hub.
+  sql_warehouse_id:
+    description: SQL warehouse id (Geni-Demo on Diggibyte).
+  user_sql_warehouse_id:
+    description: SQL warehouse for signed-in users on the AI Cost Dashboard. Empty means both use sql_warehouse_id.
+    default: ""
+  mlflow_experiment_id:
+    description: MLflow experiment id for Diggi Hub.
+
+resources:
+  apps:
+    ds_hub:
+      name: ds-hub
+      description: Diggi Hub (Flask + React)
+      source_code_path: .
+      compute_size: LARGE
+      lifecycle:
+        prevent_destroy: true
+        started: true
+      user_api_scopes:
+        - sql
+        - files.files
+        # OBO AI Gateway (system.ai.*). Users must re-consent after this scope is added.
+        - ai-gateway
+        - ai-functions
+      resources:
+        - name: sql-warehouse
+          sql_warehouse:
+            id: ${var.sql_warehouse_id}
+            permission: CAN_USE
+        - name: postgres
+          postgres:
+            branch: ${var.lakebase_branch}
+            database: ${var.lakebase_database}
+            permission: CAN_CONNECT_AND_CREATE
+        - name: experiment
+          experiment:
+            permission: CAN_EDIT
+            experiment_id: ${var.mlflow_experiment_id}
+
+targets:
+  D:
+    mode: development
+    default: true
+    workspace:
+      host: https://adb-7488500312027058.18.azuredatabricks.net
+      profile: diggibyte
+      root_path: /Workspace/Users/${workspace.current_user.userName}/${bundle.name}/${bundle.target}
+    variables:
+      sql_warehouse_id: "27b2809b37f4062e" # Geni-Demo
+      user_sql_warehouse_id: "27b2809b37f4062e"
+      lakebase_branch: projects/ds-hub/branches/production
+      lakebase_database: projects/ds-hub/branches/production/databases/databricks-postgres
+      mlflow_experiment_id: "3487154232330162" # /Shared/Diggi Hub
+    resources:
+      apps:
+        ds_hub:
+          config:
+            env:
+              - name: PYTHONPATH
+                value: .:packages/platform-databricks/src:packages/platform-database/src:packages/platform-models/src
+              - name: DATABRICKS_WAREHOUSE_ID
+                value: ${var.sql_warehouse_id}
+              - name: DATABRICKS_USER_WAREHOUSE_ID
+                value: ${var.user_sql_warehouse_id}
+              - name: DB_BACKEND
+                value: lakebase
+              - name: LAKEBASE_ENDPOINT
+                value_from: postgres
+              - name: HUB_DB_SCHEMA
+                value: ds_hub
+              - name: MODEL_FACTORY_ENVIRONMENT
+                value: diggibyte
+              - name: AGENT_DB_SCHEMA
+                value: ds_agent
+              - name: MLFLOW_EXPERIMENT_NAME
+                value: Diggi Hub
+              - name: MLFLOW_EXPERIMENT_ID
+                value: ${var.mlflow_experiment_id}

@@ -1,0 +1,24 @@
+﻿# Runtime config for platform-graph-api / gov SharePoint pull.
+# KV_* values are Key Vault secret *names*, not secret values.
+
+graph_api:
+  auth_type: m2m  # m2m | u2m
+
+  # When auth_type: m2m — app credentials (secrets via KV names)
+  m2m:
+    tenant_id: "e23c7299-f64d-4de4-a6a1-b40d3145528c"
+    kv_secret_client_id: "SHAREPOINT-CLIENT-ID"
+    kv_secret_client_secret: "SHAREPOINT-CLIENT-SECRET"
+
+  # When auth_type: u2m — SSO user token (dummy placeholder for now)
+  u2m:
+    user_access_token: "${SSO_USER_ACCESS_TOKEN}"
+
+sharepoint:
+  host: "etexgroup.sharepoint.com"
+  task: gov-sharepoint-volume  # selects which path block below applies
+
+  # When task: gov-sharepoint-volume — site + folder for SP → UC volume pull
+  gov-sharepoint-volume:
+    site_path: "/teams/etex-rpa"
+    folder_path: "Data Science/PROJECTS/Copilot Dashboard/2 Stakeholder Inputs/Data"

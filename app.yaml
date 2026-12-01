@@ -1,0 +1,28 @@
+# Databricks App runtime for ds-hub. The app name is set in databricks.yml.
+# Local dev uses start-dev.ps1 instead.
+# Deployed by databricks.yml (resources: sql-warehouse, postgres, experiment).
+# scripts/serve_app.py runs gunicorn (Flask, the App port) and agent_server (uvicorn, 127.0.0.1:8001).
+command:
+  - python
+  - scripts/serve_app.py
+env:
+  - name: PYTHONPATH
+    value: .:packages/platform-databricks/src:packages/platform-database/src:packages/platform-models/src
+  - name: DATABRICKS_WAREHOUSE_ID
+    value: 27b2809b37f4062e
+  - name: DATABRICKS_USER_WAREHOUSE_ID
+    value: 27b2809b37f4062e
+  - name: DB_BACKEND
+    value: lakebase
+  - name: LAKEBASE_ENDPOINT
+    valueFrom: postgres
+  - name: HUB_DB_SCHEMA
+    value: ds_hub
+  - name: MODEL_FACTORY_ENVIRONMENT
+    value: diggibyte
+  - name: AGENT_DB_SCHEMA
+    value: ds_agent
+  - name: MLFLOW_EXPERIMENT_NAME
+    value: Diggi Hub
+  - name: MLFLOW_EXPERIMENT_ID
+    value: "3487154232330162"

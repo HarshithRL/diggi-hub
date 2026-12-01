@@ -1,0 +1,36 @@
+[project]
+name = "platform-models"
+version = "0.1.0"
+description = "Model factory for LangChain agents over Databricks Unity AI Gateway"
+requires-python = ">=3.11"
+dependencies = [
+    "langchain>=1.4,<2",
+    "langchain-openai>=1.7,<2",
+    "langchain-core>=1.6,<2",
+    "openai>=3.36,<4",
+    "httpx2",
+    "databricks-sdk>=0.156",
+    "pydantic>=2.7",
+    "pyyaml>=6",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.6"]
+
+[project.scripts]
+platform-models-healthcheck = "platform_models.healthcheck:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+platform_models = ["models.yaml"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+asyncio_mode = "auto"
