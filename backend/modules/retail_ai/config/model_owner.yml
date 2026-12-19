@@ -1,0 +1,107 @@
+# Persona Config — Data Scientist / Model Owner
+id: ds
+name: Data Scientist / Model owner
+short_name: Model owner
+tagline: Owns score quality and data trust
+accent_color: "#d98a00"
+home_page: model
+nav_pages: [assistant, model, data, agentops, audit, segments]
+
+mission: Keep the churn score accurate, calibrated, explainable, and fresh — and document pipeline health and known limits honestly.
+
+responsibilities:
+  - Train and compare rule baseline, logistic regression, and calibrated XGBoost on time-based splits
+  - Monitor calibration (Brier), PR-AUC, ROC-AUC, and top-decile precision/recall
+  - Watch population drift, operational anomalies (P-NL01, DELAMINATION), and the S6 France trap
+  - Own bronze-to-gold data quality expectations, duplicate detection, and quarantine triage
+  - Govern declarative ontology & semantic metric view lineage
+
+decisions:
+  - Promote or roll back @prod alias (churn_xgb / churn_baseline_logreg)
+  - Recommend alert threshold and retraining triggers
+  - Approve feature changes (strict point-in-time leakage checks)
+  - Decide whether DQ warnings block downstream scoring
+
+data_access:
+  reads:
+    - harshith_r.gold.mart_model_quality
+    - harshith_r.gold.ml_prediction
+    - harshith_r.gold.mart_ops_signals
+    - harshith_r.gold.northvale_ops_delivery
+    - harshith_r.gold.northvale_ops_quality
+    - harshith_r.gold.northvale_ops_commercial
+    - harshith_r.gold.mart_dq_health
+    - harshith_r.bronze.dq_source_summary
+    - harshith_r.bronze.dq_file_manifest
+    - harshith_r.bronze.dq_file_quality
+    - harshith_r.bronze.dq_key_duplicates
+    - harshith_r.bronze.dq_column_profile
+    - harshith_r.sliver.quarantine
+  writes:
+    - harshith_r.gold.ml_prediction (batch job)
+    - harshith_r.gold.ml_explanation (batch job)
+    - harshith_r.ai_module.case_evidence (batch job)
+  enrichment: Calibrated scores, SHAP explanations, evaluation metrics, and DQ expectations.
+
+kpis:
+  - id: xgb_pr_auc
+    label: XGBoost PR-AUC
+    query: model_quality
+    model: xgboost_calibrated
+    metric: pr_auc
+    unit: ratio
+    baseline: "vs rule_gap"
+  - id: xgb_roc_auc
+    label: XGBoost ROC-AUC
+    query: model_quality
+    model: xgboost_calibrated
+    metric: roc_auc
+    unit: ratio
+    baseline: "Test split"
+  - id: xgb_brier
+    label: Calibration (Brier)
+    query: model_quality
+    model: xgboost_calibrated
+    metric: brier
+    unit: ratio
+    lower_is_better: true
+    baseline: "Test split"
+  - id: sources_pass
+    label: DQ sources passing
+    query: dq_health
+    unit: count
+    baseline: "of 17 sources"
+  - id: quarantine_rows
+    label: Quarantined rows
+    query: dq_health
+    unit: count
+    lower_is_better: true
+    baseline: "sliver.quarantine"
+
+page_queries:
+  model:
+    - model_quality
+    - prediction_splits
+    - calibration_bins
+    - france_trap_check
+    - ops_delivery_monthly
+    - ops_quality_monthly
+    - ops_commercial_monthly
+  data:
+    - dq_health
+    - dq_source_summary
+    - dq_file_quality_summary
+    - dq_file_manifest_summary
+    - dq_key_duplicates
+    - dq_column_profile
+    - dq_quarantine_summary
+
+assistant_prompts:
+  - label: Model lift
+    text: How does calibrated XGBoost beat logistic regression and the rule_gap baseline on test PR-AUC?
+  - label: S6 trap & calibration
+    text: How calibrated are the test risk bands, and what is the France S6 High-risk flag rate?
+  - label: Operational drift
+    text: Which plants or defect codes (such as P-NL01 or DELAMINATION) show abnormal spikes?
+  - label: Data quality & quarantine
+    text: Explain the 4,815 quarantined rows and which bronze tables had pre-dedupe duplicates.

@@ -1,5 +1,6 @@
-# agent_server: the LangGraph agent behind the module chat (FastAPI on 127.0.0.1:8001).
+# agent_server: diggi_hub + Aladdin via MLflow AgentServer (FastAPI on 127.0.0.1:8001).
 # Installed with the app: the root requirements.txt includes this file.
+# platform-models comes from PYTHONPATH (packages/platform-models/src), not pip.
 fastapi==0.165.0
 uvicorn==0.54.0
 httpx==0.28.1
@@ -10,6 +11,7 @@ langchain-openai==1.8.0
 langgraph==1.2.22
 langgraph-checkpoint==4.3.2
 langgraph-checkpoint-postgres==3.2.1
+mlflow>=3.6.0
 openai==3.52.0
 pydantic==2.14.3
 PyYAML==6.0.3

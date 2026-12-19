@@ -30,6 +30,11 @@
   gap: 24px;
 }
 
+.module-shell-grid.is-rail-hidden {
+  grid-template-columns: minmax(0, 1fr);
+  padding-right: 32px;
+}
+
 .module-rail {
   display: flex;
   flex-direction: column;
@@ -177,6 +182,31 @@ a.module-rail-module:hover { background: var(--soft); }
   width: 18px;
   height: 20px; /* one text line, so the icon lines up with the first line */
   color: inherit;
+}
+.module-rail-label {
+  flex: 1;
+  min-width: 0;
+}
+.module-rail-badge {
+  margin-left: auto;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--soft);
+  border: 1px solid var(--oline);
+  color: var(--otext);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.module-rail-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .module-rail-spacer { flex: 1; min-height: 24px; }

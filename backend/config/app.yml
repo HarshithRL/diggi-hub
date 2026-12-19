@@ -1,0 +1,6 @@
+# Flask app settings for local and App runtimes.
+host: 127.0.0.1
+port: 5000
+environment: local
+# Relative to the repo root (parent of backend/).
+frontend_dist: frontend/dist

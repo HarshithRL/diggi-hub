@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertCircle, ArrowDown, ArrowUpRight, Check, ChevronDown, Copy, RotateCcw, Sparkles, ThumbsDown, ThumbsUp } from "lucide-react";
-import { parseRichText } from "./chatModel.js";
+import MarkdownBody from "../../../../components/assistant-chat/MarkdownBody.jsx";
 
 const STICK_PX = 48;
 
@@ -11,38 +11,7 @@ function formatTime(ts) {
 }
 
 function Rich({ text, streaming }) {
-  const blocks = parseRichText(text);
-  return (
-    <div className="ca-rich">
-      {blocks.map((b, i) => {
-        const last = i === blocks.length - 1;
-        const caret = streaming && last ? <span className="ca-caret" aria-hidden="true" /> : null;
-        if (b.type === "ul") {
-          return (
-            <ul key={i}>
-              {b.items.map((parts, j) => (
-                <li key={j}>
-                  {parts.map((p, k) => (p.bold ? <strong key={k}>{p.text}</strong> : <span key={k}>{p.text}</span>))}
-                  {caret && j === b.items.length - 1 ? caret : null}
-                </li>
-              ))}
-            </ul>
-          );
-        }
-        return (
-          <p key={i}>
-            {b.lines.map((parts, j) => (
-              <span key={j}>
-                {j > 0 ? <br /> : null}
-                {parts.map((p, k) => (p.bold ? <strong key={k}>{p.text}</strong> : <span key={k}>{p.text}</span>))}
-              </span>
-            ))}
-            {caret}
-          </p>
-        );
-      })}
-    </div>
-  );
+  return <MarkdownBody className="ca-rich" text={text} streaming={streaming} />;
 }
 
 function Thinking({ message }) {

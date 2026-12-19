@@ -13,7 +13,7 @@ export function seesHub(user) {
 
 /**
  * Where a user lands: "hub", the one module's slug, or "contact_admin".
- * Same rule as backend/access.py `landing`.
+ * Same rule as backend/profile.py `landing` (from profile.yml grants).
  */
 export function landingFor(hubAccess, moduleSlugs) {
   const slugs = moduleSlugs || [];

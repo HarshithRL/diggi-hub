@@ -42,7 +42,7 @@
  * @property {boolean} copied
  * @property {{current: number, total: number}} version
  *
- * @typedef {"chart" | "table" | "query" | "doc"} ArtifactKind
+ * @typedef {"chart" | "table" | "query" | "doc" | "dashboard" | "slides" | "worksheet"} ArtifactKind
  *
  * @typedef {Object} Artifact
  * @property {string} id
@@ -59,16 +59,28 @@
  * @property {Turn[]} turns
  * @property {Artifact[]} artifacts
  *
+ * @typedef {Object} ModelChoice
+ * @property {string} id
+ * @property {string} label
+ * @property {"model" | "alias"} [kind]
+ * @property {string} [family]
+ * @property {string} [description]
+ * @property {string} [target]
+ * @property {string[]} [aliases]
+ * @property {boolean} [isDefault]
+ *
  * @typedef {Object} AssistantChatProps
  * @property {SessionKind} session
  * @property {Conversation} conversation
  * @property {{projects: ProjectItem[], recents: RecentGroup[], query: string, noMatch: boolean}} sidebar
  * @property {{suggestions: string[], projectChoices: {id: string|null, label: string, on: boolean}[],
- *   projectLabel: string, menuOpen: boolean, scope: string, placeholder: string, disclaimer: string}} composer
+ *   projectLabel: string, menuOpen: boolean, models?: ModelChoice[], selectedModelId?: string,
+ *   selectedModelLabel?: string, modelMenuOpen?: boolean, streaming?: boolean,
+ *   scope: string, placeholder: string, disclaimer: string}} composer
  * @property {string | null} selectedArtifactId
  * @property {boolean} artifactsOpen
  * @property {boolean} artifactCopied
  * @property {string} [demoLabel]
  * @property {Object} handlers        See AssistantChat.jsx for the full list of on* callbacks.
  */
-export const ARTIFACT_KINDS = ["chart", "table", "query", "doc"];
+export const ARTIFACT_KINDS = ["chart", "table", "query", "doc", "dashboard", "slides", "worksheet"];

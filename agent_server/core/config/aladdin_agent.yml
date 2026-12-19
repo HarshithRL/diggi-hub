@@ -1,0 +1,23 @@
+orchestrator:
+  name: diggi_hub
+
+agent:
+  name: aladdin
+  system_prompt: core/prompts/aladdin_system_prompt.md
+  model_alias: default          # platform-models alias (cost assistant)
+  auth_mode: user               # OBO; local_dev_fallback via models.yaml
+  allowed_aliases: [default, haiku, fast, reasoning, small]
+  tools: []                     # helpful assistant; no tools yet
+  recursion_limit: 10
+
+mlflow:
+  backend: local                # local | databricks (databricks not wired yet)
+  local:
+    tracking_uri: sqlite:///mlflow.db   # relative to agent_server/
+    experiment_name: diggi-hub-aladdin
+  databricks:
+    experiment_id: "3487154232330162"  # Diggi Hub; unused while backend=local
+
+server:
+  host: 127.0.0.1
+  port: 8001

@@ -1,0 +1,871 @@
+# Northvale Retain AI — Governed Semantic Model
+# Maps live Unity Catalog Metric Views, Gold Marts, ML Tables, Bronze DQ Views,
+# Silver Quarantine, and AI Module tables to allowlisted datasets & named queries.
+# Every backend route and UI widget references ONLY query IDs defined here.
+
+version: "1.0.0"
+catalog: harshith_r
+schemas:
+  bronze: bronze
+  silver: sliver
+  gold: gold
+  ai_module: ai_module
+
+# ---------------------------------------------------------------------------
+# Datasets (Unity Catalog objects)
+# ---------------------------------------------------------------------------
+datasets:
+  # 4 Unity Catalog Metric Views (queried via MEASURE(...) + GROUP BY ALL)
+  mv_churn_risk:
+    uc_name: harshith_r.gold.northvale_churn_risk
+    kind: metric_view
+    lineage_node: mv_churn_risk
+    grain: customer x as_of_date
+    dimensions:
+      as_of_date: "As Of Date"
+      region: "Region"
+      risk_band: "Risk Band"
+      customer_type: "Customer Type"
+      tier: "Tier"
+      top_theme: "Top Theme"
+      split: "Split"
+    date_dimensions: [as_of_date]
+    measures:
+      customers_scored: "Customers Scored"
+      high_risk_customers: "High Risk Customers"
+      medium_risk_customers: "Medium Risk Customers"
+      annual_revenue_eur: "Annual Revenue Eur"
+      revenue_at_risk_eur: "Revenue At Risk Eur"
+      high_risk_share: "High Risk Share"
+      avg_churn_probability: "Avg Churn Probability"
+
+  mv_ops_delivery:
+    uc_name: harshith_r.gold.northvale_ops_delivery
+    kind: metric_view
+    lineage_node: mv_ops_delivery
+    grain: delivery_month x shipping_plant
+    dimensions:
+      delivery_month: "Delivery Month"
+      shipping_plant: "Shipping Plant"
+    date_dimensions: [delivery_month]
+    measures:
+      deliveries: "Deliveries"
+      late_deliveries: "Late Deliveries"
+      late_delivery_rate: "Late Delivery Rate"
+      avg_days_late: "Avg Days Late"
+
+  mv_ops_quality:
+    uc_name: harshith_r.gold.northvale_ops_quality
+    kind: metric_view
+    lineage_node: mv_ops_quality
+    grain: case_month x defect_code x severity
+    dimensions:
+      case_month: "Case Month"
+      defect_code: "Defect Code"
+      severity: "Severity"
+    date_dimensions: [case_month]
+    measures:
+      quality_cases: "Quality Cases"
+      credit_note_eur: "Credit Note Eur"
+      high_severity_cases: "High Severity Cases"
+
+  mv_ops_commercial:
+    uc_name: harshith_r.gold.northvale_ops_commercial
+    kind: metric_view
+    lineage_node: mv_ops_commercial
+    grain: quote_month x status x division_code
+    dimensions:
+      quote_month: "Quote Month"
+      status: "Status"
+      division_code: "Division Code"
+    date_dimensions: [quote_month]
+    measures:
+      quotes: "Quotes"
+      quote_value_eur: "Quote Value Eur"
+      won_quotes: "Won Quotes"
+      lost_quotes: "Lost Quotes"
+      win_rate: "Win Rate"
+
+  # 9 Gold Marts
+  mart_portfolio_kpi:
+    uc_name: harshith_r.gold.mart_portfolio_kpi
+    kind: table
+    lineage_node: mrt_portfolio_kpi
+  mart_risk_trend:
+    uc_name: harshith_r.gold.mart_risk_trend
+    kind: table
+    lineage_node: mrt_risk_trend
+  mart_worklist:
+    uc_name: harshith_r.gold.mart_worklist
+    kind: table
+    lineage_node: mrt_worklist
+  mart_driver_themes:
+    uc_name: harshith_r.gold.mart_driver_themes
+    kind: table
+    lineage_node: mrt_driver_themes
+  mart_model_quality:
+    uc_name: harshith_r.gold.mart_model_quality
+    kind: table
+    lineage_node: mrt_model_quality
+  mart_ops_signals:
+    uc_name: harshith_r.gold.mart_ops_signals
+    kind: table
+    lineage_node: mrt_ops_signals
+  mart_case_drivers:
+    uc_name: harshith_r.gold.mart_case_drivers
+    kind: table
+    lineage_node: mrt_case_drivers
+  mart_case_profile:
+    uc_name: harshith_r.gold.mart_case_profile
+    kind: table
+    lineage_node: mrt_case_profile
+  mart_dq_health:
+    uc_name: harshith_r.gold.mart_dq_health
+    kind: table
+    lineage_node: mrt_dq_health
+
+  # Gold ML & Silver Supporting Facts
+  ml_prediction:
+    uc_name: harshith_r.gold.ml_prediction
+    kind: table
+    lineage_node: gld_pred
+  fact_sales_order:
+    uc_name: harshith_r.sliver.fact_sales_order
+    kind: materialized_view
+    lineage_node: slv_fact_order
+  fact_delivery:
+    uc_name: harshith_r.sliver.fact_delivery
+    kind: materialized_view
+    lineage_node: slv_fact_delivery
+  fact_quality_case:
+    uc_name: harshith_r.sliver.fact_quality_case
+    kind: materialized_view
+    lineage_node: slv_fact_quality
+
+  # Bronze DQ Views + Silver Quarantine
+  dq_source_summary:
+    uc_name: harshith_r.bronze.dq_source_summary
+    kind: materialized_view
+    lineage_node: dq_source_summary
+  dq_file_manifest:
+    uc_name: harshith_r.bronze.dq_file_manifest
+    kind: materialized_view
+    lineage_node: dq_file_manifest
+  dq_file_quality:
+    uc_name: harshith_r.bronze.dq_file_quality
+    kind: materialized_view
+    lineage_node: dq_file_quality
+  dq_column_profile:
+    uc_name: harshith_r.bronze.dq_column_profile
+    kind: materialized_view
+    lineage_node: dq_column_profile
+  dq_key_duplicates:
+    uc_name: harshith_r.bronze.dq_key_duplicates
+    kind: materialized_view
+    lineage_node: dq_key_duplicates
+  quarantine:
+    uc_name: harshith_r.sliver.quarantine
+    kind: materialized_view
+    lineage_node: slv_quarantine
+
+  # AI Module Tables
+  case_evidence:
+    uc_name: harshith_r.ai_module.case_evidence
+    kind: table
+    lineage_node: ai_evidence
+  case_recommendation:
+    uc_name: harshith_r.ai_module.case_recommendation
+    kind: table
+    lineage_node: ai_recommendation
+  case_review:
+    uc_name: harshith_r.ai_module.case_review
+    kind: delta_append
+    lineage_node: ai_review
+    optional: true
+
+# ---------------------------------------------------------------------------
+# Business rules (reusable definitions documented in UI & API metadata)
+# ---------------------------------------------------------------------------
+business_rules:
+  default_margin_pct: 0.28
+  expected_margin_formula: "revenue_at_risk_eur * default_margin_pct * illustrative_save_rate"
+  null_region_label: "Unassigned"
+  priority_order: "action_type ASC (early_warning before win_back), revenue_at_risk_eur DESC, churn_probability DESC"
+  dq_null_warn_threshold: 0.50
+  dq_null_caution_threshold: 0.10
+
+# ---------------------------------------------------------------------------
+# Named Allowlisted Queries (compiled by query_engine.py)
+# ---------------------------------------------------------------------------
+queries:
+  portfolio_kpi:
+    dataset: mart_portfolio_kpi
+    kind: sql_template
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1200
+    sql: |
+      SELECT
+        CAST(as_of_date AS STRING) AS as_of_date,
+        customers_scored,
+        high_risk_customers,
+        medium_risk_customers,
+        ROUND(high_risk_annual_revenue_m_eur, 2) AS high_risk_annual_revenue_m_eur,
+        ROUND(expected_revenue_at_risk_m_eur, 2) AS expected_revenue_at_risk_m_eur
+      FROM harshith_r.gold.mart_portfolio_kpi
+      ORDER BY as_of_date DESC
+      LIMIT 1
+
+  churn_risk_by_region:
+    dataset: mv_churn_risk
+    kind: metric_view
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1200
+    dimensions: [region]
+    measures: [customers_scored, high_risk_customers, medium_risk_customers, annual_revenue_eur, revenue_at_risk_eur, high_risk_share, avg_churn_probability]
+    filters:
+      split: score
+    order_by: [[revenue_at_risk_eur, desc]]
+    limit: 20
+
+  churn_risk_by_tier:
+    dataset: mv_churn_risk
+    kind: metric_view
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1200
+    dimensions: [tier]
+    measures: [customers_scored, high_risk_customers, annual_revenue_eur, revenue_at_risk_eur, avg_churn_probability]
+    filters:
+      split: score
+    order_by: [[revenue_at_risk_eur, desc]]
+    limit: 20
+
+  churn_risk_by_type:
+    dataset: mv_churn_risk
+    kind: metric_view
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1200
+    dimensions: [customer_type]
+    measures: [customers_scored, high_risk_customers, annual_revenue_eur, revenue_at_risk_eur, avg_churn_probability]
+    filters:
+      split: score
+    order_by: [[revenue_at_risk_eur, desc]]
+    limit: 20
+
+  churn_risk_by_theme:
+    dataset: mv_churn_risk
+    kind: metric_view
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1200
+    dimensions: [top_theme]
+    measures: [customers_scored, high_risk_customers, revenue_at_risk_eur, avg_churn_probability]
+    filters:
+      split: score
+    order_by: [[revenue_at_risk_eur, desc]]
+    limit: 20
+
+  risk_trend:
+    dataset: mart_risk_trend
+    kind: sql_template
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1200
+    sql: |
+      SELECT
+        CAST(as_of_date AS STRING) AS as_of_date,
+        COALESCE(region, 'Unassigned') AS region,
+        split,
+        high_risk_customers,
+        ROUND(revenue_at_risk_m_eur, 2) AS revenue_at_risk_m_eur,
+        ROUND(actual_churn_rate, 4) AS actual_churn_rate
+      FROM harshith_r.gold.mart_risk_trend
+      WHERE as_of_date >= '2025-07-01'
+      ORDER BY as_of_date ASC, region ASC
+      LIMIT 500
+
+  driver_themes:
+    dataset: mart_driver_themes
+    kind: sql_template
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1200
+    sql: |
+      SELECT risk_band, theme, driver_mentions
+      FROM harshith_r.gold.mart_driver_themes
+      ORDER BY risk_band ASC, driver_mentions DESC
+      LIMIT 100
+
+  account_managers:
+    dataset: mart_worklist
+    kind: sql_template
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1200
+    sql: |
+      SELECT
+        account_manager_id,
+        am_name,
+        team,
+        COUNT(*) AS account_count,
+        SUM(CASE WHEN risk_band = 'High' THEN 1 ELSE 0 END) AS high_risk_count,
+        ROUND(SUM(revenue_at_risk_eur), 0) AS total_revenue_at_risk_eur
+      FROM harshith_r.gold.mart_worklist
+      WHERE am_name IS NOT NULL
+      GROUP BY ALL
+      ORDER BY high_risk_count DESC, total_revenue_at_risk_eur DESC
+      LIMIT 100
+
+  worklist_top:
+    dataset: mart_worklist
+    kind: sql_template
+    cache_soft_ttl_s: 180
+    cache_hard_ttl_s: 900
+    params:
+      limit: { type: int, default: 10, min: 1, max: 50 }
+    sql: |
+      SELECT
+        priority_rank,
+        action_type,
+        customer_id,
+        customer_name,
+        customer_type,
+        tier,
+        COALESCE(region, 'Unassigned') AS region,
+        account_manager_id,
+        am_name,
+        team,
+        ROUND(churn_probability, 4) AS churn_probability,
+        risk_band,
+        COALESCE(top_theme, '—') AS top_theme,
+        ROUND(annual_revenue_eur, 0) AS annual_revenue_eur,
+        ROUND(revenue_at_risk_eur, 0) AS revenue_at_risk_eur,
+        ROUND(overdue_amount_eur, 0) AS overdue_amount_eur,
+        ROUND(open_quote_value_eur, 0) AS open_quote_value_eur,
+        shipping_plant,
+        plant_name,
+        ROUND(customer_late_rate_90d, 4) AS customer_late_rate_90d,
+        top_drivers,
+        protective_drivers,
+        CAST(as_of_date AS STRING) AS as_of_date,
+        split
+      FROM harshith_r.gold.mart_worklist
+      WHERE risk_band IN ('High', 'Medium')
+      ORDER BY
+        CASE WHEN action_type = 'early_warning' THEN 0 ELSE 1 END,
+        revenue_at_risk_eur DESC,
+        churn_probability DESC
+      LIMIT :limit
+
+  worklist_page:
+    dataset: mart_worklist
+    kind: sql_template
+    cache_soft_ttl_s: 120
+    cache_hard_ttl_s: 600
+    params:
+      risk_band: { type: string, default: "" }
+      action_type: { type: string, default: "" }
+      region: { type: string, default: "" }
+      tier: { type: string, default: "" }
+      customer_type: { type: string, default: "" }
+      top_theme: { type: string, default: "" }
+      am_name: { type: string, default: "" }
+      search: { type: string, default: "" }
+      limit: { type: int, default: 60, min: 1, max: 300 }
+      offset: { type: int, default: 0, min: 0, max: 5000 }
+    sql: |
+      SELECT
+        priority_rank,
+        action_type,
+        customer_id,
+        customer_name,
+        customer_type,
+        tier,
+        COALESCE(region, 'Unassigned') AS region,
+        account_manager_id,
+        am_name,
+        team,
+        ROUND(churn_probability, 4) AS churn_probability,
+        risk_band,
+        COALESCE(top_theme, '—') AS top_theme,
+        ROUND(annual_revenue_eur, 0) AS annual_revenue_eur,
+        ROUND(revenue_at_risk_eur, 0) AS revenue_at_risk_eur,
+        ROUND(overdue_amount_eur, 0) AS overdue_amount_eur,
+        ROUND(open_quote_value_eur, 0) AS open_quote_value_eur,
+        rebate_agreement,
+        payment_terms_days,
+        shipping_plant,
+        plant_name,
+        ROUND(capacity_index, 3) AS capacity_index,
+        ROUND(customer_late_rate_90d, 4) AS customer_late_rate_90d,
+        top_drivers,
+        protective_drivers,
+        CAST(as_of_date AS STRING) AS as_of_date,
+        split,
+        COUNT(*) OVER() AS total_matching
+      FROM harshith_r.gold.mart_worklist
+      WHERE (:risk_band = '' OR risk_band = :risk_band)
+        AND (:action_type = '' OR action_type = :action_type)
+        AND (:region = '' OR COALESCE(region, 'Unassigned') = :region)
+        AND (:tier = '' OR tier = :tier)
+        AND (:customer_type = '' OR customer_type = :customer_type)
+        AND (:top_theme = '' OR COALESCE(top_theme, '—') = :top_theme)
+        AND (:am_name = '' OR am_name = :am_name)
+        AND (:search = '' OR LOWER(customer_name) LIKE CONCAT('%', LOWER(:search), '%') OR LOWER(customer_id) LIKE CONCAT('%', LOWER(:search), '%'))
+      ORDER BY priority_rank ASC
+      LIMIT :limit OFFSET :offset
+
+  worklist_summary_by_group:
+    dataset: mart_worklist
+    kind: sql_template
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1200
+    sql: |
+      SELECT
+        COALESCE(region, 'Unassigned') AS region,
+        customer_type,
+        tier,
+        COALESCE(top_theme, '—') AS top_theme,
+        risk_band,
+        COUNT(*) AS customer_count,
+        ROUND(SUM(annual_revenue_eur), 0) AS annual_revenue_eur,
+        ROUND(SUM(revenue_at_risk_eur), 0) AS revenue_at_risk_eur,
+        ROUND(AVG(churn_probability), 4) AS avg_prob
+      FROM harshith_r.gold.mart_worklist
+      GROUP BY ALL
+      ORDER BY revenue_at_risk_eur DESC
+      LIMIT 1000
+
+  segments_scatter:
+    dataset: mart_worklist
+    kind: sql_template
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1200
+    sql: |
+      SELECT
+        customer_id,
+        customer_name,
+        customer_type,
+        tier,
+        COALESCE(region, 'Unassigned') AS region,
+        COALESCE(top_theme, '—') AS top_theme,
+        risk_band,
+        action_type,
+        ROUND(churn_probability, 4) AS churn_probability,
+        ROUND(annual_revenue_eur, 0) AS annual_revenue_eur,
+        ROUND(revenue_at_risk_eur, 0) AS revenue_at_risk_eur,
+        shipping_plant,
+        top_drivers
+      FROM (
+        SELECT *,
+          ROW_NUMBER() OVER (PARTITION BY risk_band ORDER BY revenue_at_risk_eur DESC) AS rn
+        FROM harshith_r.gold.mart_worklist
+        WHERE annual_revenue_eur > 0
+      )
+      WHERE rn <= 120
+      ORDER BY revenue_at_risk_eur DESC
+      LIMIT 360
+
+  case_profile:
+    dataset: mart_case_profile
+    kind: sql_template
+    cache_soft_ttl_s: 120
+    cache_hard_ttl_s: 600
+    params:
+      customer_id: { type: string, required: true }
+    sql: |
+      SELECT
+        p.customer_id,
+        p.customer_name,
+        CAST(p.as_of_date AS STRING) AS as_of_date,
+        p.risk_band,
+        ROUND(p.churn_probability, 4) AS churn_probability,
+        COALESCE(p.top_theme, '—') AS top_theme,
+        p.action_type,
+        ROUND(p.revenue_at_risk_eur, 0) AS revenue_at_risk_eur,
+        p.top_drivers,
+        p.protective_drivers,
+        p.am_name,
+        p.shipping_plant,
+        p.plant_name,
+        w.customer_type,
+        w.tier,
+        COALESCE(w.region, 'Unassigned') AS region,
+        w.team,
+        ROUND(w.annual_revenue_eur, 0) AS annual_revenue_eur,
+        ROUND(w.overdue_amount_eur, 0) AS overdue_amount_eur,
+        ROUND(w.open_quote_value_eur, 0) AS open_quote_value_eur,
+        w.rebate_agreement,
+        w.payment_terms_days,
+        ROUND(w.capacity_index, 3) AS capacity_index,
+        ROUND(w.customer_late_rate_90d, 4) AS customer_late_rate_90d,
+        w.priority_rank
+      FROM harshith_r.gold.mart_case_profile p
+      LEFT JOIN harshith_r.gold.mart_worklist w
+        ON p.customer_id = w.customer_id
+      WHERE p.customer_id = :customer_id
+      LIMIT 1
+
+  case_drivers:
+    dataset: mart_case_drivers
+    kind: sql_template
+    cache_soft_ttl_s: 180
+    cache_hard_ttl_s: 600
+    params:
+      customer_id: { type: string, required: true }
+    sql: |
+      SELECT
+        customer_id,
+        CAST(as_of_date AS STRING) AS as_of_date,
+        rank,
+        feature,
+        theme,
+        direction,
+        ROUND(shap_value, 4) AS shap_value,
+        ROUND(feature_value, 4) AS feature_value
+      FROM harshith_r.gold.mart_case_drivers
+      WHERE customer_id = :customer_id
+      ORDER BY as_of_date DESC, rank ASC
+      LIMIT 10
+
+  case_evidence_for_customer:
+    dataset: case_evidence
+    kind: sql_template
+    cache_soft_ttl_s: 180
+    cache_hard_ttl_s: 600
+    params:
+      customer_id: { type: string, required: true }
+    sql: |
+      SELECT
+        evidence_id,
+        evidence_type,
+        theme,
+        evidence_text,
+        CAST(as_of_date AS STRING) AS as_of_date,
+        CAST(built_at AS STRING) AS built_at
+      FROM harshith_r.ai_module.case_evidence
+      WHERE customer_id = :customer_id
+      ORDER BY CAST(REGEXP_REPLACE(evidence_id, '[^0-9]', '') AS INT) ASC
+      LIMIT 40
+
+  case_orders_monthly:
+    dataset: fact_sales_order
+    kind: sql_template
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1200
+    params:
+      customer_id: { type: string, required: true }
+    sql: |
+      SELECT
+        CAST(DATE_TRUNC('month', order_date) AS STRING) AS month,
+        ROUND(SUM(net_value_eur), 0) AS order_value_eur,
+        COUNT(*) AS order_count
+      FROM harshith_r.sliver.fact_sales_order
+      WHERE customer_id = :customer_id
+        AND order_date >= '2025-12-01'
+        AND order_status != 'CANCELLED'
+      GROUP BY 1
+      ORDER BY 1 ASC
+      LIMIT 18
+
+  case_recommendations_all:
+    dataset: case_recommendation
+    kind: sql_template
+    cache_soft_ttl_s: 120
+    cache_hard_ttl_s: 600
+    sql: |
+      SELECT
+        r.customer_id,
+        r.customer_name,
+        CAST(r.as_of_date AS STRING) AS as_of_date,
+        r.risk_band,
+        ROUND(r.churn_probability, 4) AS churn_probability,
+        ROUND(r.revenue_at_risk_eur, 0) AS revenue_at_risk_eur,
+        r.suggested_action,
+        r.recommendation_text,
+        r.cited_evidence_ids,
+        r.model_name,
+        CAST(r.generated_at AS STRING) AS generated_at,
+        w.priority_rank,
+        w.customer_type,
+        w.tier,
+        COALESCE(w.region, 'Unassigned') AS region,
+        w.am_name,
+        ROUND(w.annual_revenue_eur, 0) AS annual_revenue_eur,
+        COALESCE(w.top_theme, '—') AS top_theme,
+        w.shipping_plant,
+        w.top_drivers
+      FROM harshith_r.ai_module.case_recommendation r
+      LEFT JOIN harshith_r.gold.mart_worklist w
+        ON r.customer_id = w.customer_id
+      ORDER BY r.revenue_at_risk_eur DESC
+      LIMIT 100
+
+  case_evidence_counts:
+    dataset: case_evidence
+    kind: sql_template
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1200
+    sql: |
+      SELECT
+        evidence_type,
+        COUNT(*) AS item_count,
+        COUNT(DISTINCT customer_id) AS customer_count
+      FROM harshith_r.ai_module.case_evidence
+      GROUP BY ALL
+      ORDER BY item_count DESC
+
+  case_reviews_all:
+    dataset: case_review
+    kind: sql_template
+    optional: true
+    cache_soft_ttl_s: 30
+    cache_hard_ttl_s: 120
+    sql: |
+      SELECT
+        customer_id,
+        CAST(as_of_date AS STRING) AS as_of_date,
+        decision,
+        reviewer_note,
+        reviewer,
+        recommendation_snapshot,
+        CAST(reviewed_at AS STRING) AS reviewed_at
+      FROM harshith_r.ai_module.case_review
+      ORDER BY reviewed_at DESC
+      LIMIT 250
+
+  model_quality:
+    dataset: mart_model_quality
+    kind: sql_template
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1800
+    sql: |
+      SELECT
+        model,
+        metric,
+        ROUND(value, 4) AS value,
+        split,
+        model_run_id
+      FROM harshith_r.gold.mart_model_quality
+      ORDER BY model ASC, metric ASC
+      LIMIT 100
+
+  prediction_splits:
+    dataset: ml_prediction
+    kind: sql_template
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1800
+    sql: |
+      SELECT
+        split,
+        COUNT(*) AS row_count,
+        COUNT(DISTINCT customer_id) AS customer_count,
+        CAST(MIN(as_of_date) AS STRING) AS min_date,
+        CAST(MAX(as_of_date) AS STRING) AS max_date,
+        ROUND(AVG(churn_probability), 4) AS avg_prob,
+        ROUND(AVG(label_churn), 4) AS actual_churn_rate,
+        MAX(model_version) AS model_version
+      FROM harshith_r.gold.ml_prediction
+      GROUP BY ALL
+      ORDER BY min_date ASC
+
+  calibration_bins:
+    dataset: ml_prediction
+    kind: sql_template
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1800
+    sql: |
+      SELECT
+        CASE
+          WHEN churn_probability < 0.10 THEN '0–10%'
+          WHEN churn_probability < 0.20 THEN '10–20%'
+          WHEN churn_probability < 0.30 THEN '20–30%'
+          WHEN churn_probability < 0.50 THEN '30–50%'
+          ELSE '50–100%'
+        END AS bucket,
+        CASE
+          WHEN churn_probability < 0.10 THEN 1
+          WHEN churn_probability < 0.20 THEN 2
+          WHEN churn_probability < 0.30 THEN 3
+          WHEN churn_probability < 0.50 THEN 4
+          ELSE 5
+        END AS bucket_order,
+        COUNT(*) AS row_count,
+        ROUND(AVG(churn_probability), 4) AS avg_predicted,
+        ROUND(AVG(label_churn), 4) AS actual_churn
+      FROM harshith_r.gold.ml_prediction
+      WHERE split = 'test' AND label_churn IS NOT NULL
+      GROUP BY 1, 2
+      ORDER BY 2 ASC
+
+  ops_delivery_monthly:
+    dataset: mv_ops_delivery
+    kind: metric_view
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1800
+    dimensions: [delivery_month, shipping_plant]
+    measures: [deliveries, late_deliveries, late_delivery_rate, avg_days_late]
+    filters:
+      delivery_month: { gte: "2025-01-01" }
+    order_by: [[delivery_month, asc], [shipping_plant, asc]]
+    limit: 500
+
+  ops_quality_monthly:
+    dataset: mv_ops_quality
+    kind: metric_view
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1800
+    dimensions: [case_month, defect_code]
+    measures: [quality_cases, credit_note_eur, high_severity_cases]
+    filters:
+      case_month: { gte: "2025-01-01" }
+    order_by: [[case_month, asc], [quality_cases, desc]]
+    limit: 500
+
+  ops_commercial_monthly:
+    dataset: mv_ops_commercial
+    kind: metric_view
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1800
+    dimensions: [quote_month, division_code]
+    measures: [quotes, quote_value_eur, won_quotes, lost_quotes, win_rate]
+    filters:
+      quote_month: { gte: "2025-01-01" }
+    order_by: [[quote_month, asc], [division_code, asc]]
+    limit: 500
+
+  france_trap_check:
+    dataset: ml_prediction
+    kind: sql_template
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1800
+    sql: |
+      SELECT
+        CASE WHEN region = 'FRANCE' THEN 'FRANCE (S6 market check)' ELSE 'Rest of Europe' END AS cohort,
+        COUNT(*) AS rows_scored,
+        SUM(CASE WHEN risk_band = 'High' THEN 1 ELSE 0 END) AS high_flagged,
+        ROUND(AVG(CASE WHEN risk_band = 'High' THEN 1.0 ELSE 0.0 END), 4) AS high_rate,
+        ROUND(AVG(label_churn), 4) AS actual_churn_rate
+      FROM harshith_r.gold.ml_prediction
+      WHERE split = 'test' AND label_churn IS NOT NULL
+      GROUP BY 1
+      ORDER BY 1 ASC
+
+  # -------------------------------------------------------------------------
+  # Data Quality, Source Inventory & Lineage Enrichment Queries
+  # -------------------------------------------------------------------------
+  dq_health:
+    dataset: mart_dq_health
+    kind: sql_template
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1200
+    sql: |
+      SELECT section, dimension, status, value, expected_value, delta
+      FROM harshith_r.gold.mart_dq_health
+      ORDER BY section ASC, dimension ASC
+      LIMIT 100
+
+  dq_source_summary:
+    dataset: dq_source_summary
+    kind: sql_template
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1200
+    sql: |
+      SELECT
+        source_system,
+        entity,
+        bronze_table,
+        file_count,
+        rows_landed,
+        expected_rows,
+        row_delta,
+        status,
+        generator,
+        CAST(first_ingested_at AS STRING) AS first_ingested_at,
+        CAST(last_ingested_at AS STRING) AS last_ingested_at,
+        CAST(summarised_at AS STRING) AS summarised_at
+      FROM harshith_r.bronze.dq_source_summary
+      ORDER BY source_system ASC, entity ASC
+      LIMIT 50
+
+  dq_file_quality_summary:
+    dataset: dq_file_quality
+    kind: sql_template
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1200
+    sql: |
+      SELECT
+        quality_status,
+        COUNT(*) AS file_count,
+        SUM(row_count) AS total_rows,
+        SUM(rescued_row_count) AS rescued_rows,
+        SUM(null_key_row_count) AS null_key_rows
+      FROM harshith_r.bronze.dq_file_quality
+      GROUP BY ALL
+      ORDER BY file_count DESC
+
+  dq_file_manifest_summary:
+    dataset: dq_file_manifest
+    kind: sql_template
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1200
+    sql: |
+      SELECT
+        COUNT(*) AS total_files,
+        COUNT(DISTINCT source_system) AS total_systems,
+        COUNT(DISTINCT CONCAT(source_system, '.', entity)) AS total_entities,
+        SUM(row_count) AS total_rows,
+        CAST(MIN(first_ingested_at) AS STRING) AS first_ingested_at,
+        CAST(MAX(last_ingested_at) AS STRING) AS last_ingested_at
+      FROM harshith_r.bronze.dq_file_manifest
+
+  dq_key_duplicates:
+    dataset: dq_key_duplicates
+    kind: sql_template
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1200
+    sql: |
+      SELECT
+        source_system,
+        entity,
+        bronze_table,
+        business_keys,
+        total_rows,
+        distinct_key_combos,
+        duplicate_key_groups,
+        duplicate_row_estimate,
+        has_duplicates,
+        CAST(checked_at AS STRING) AS checked_at
+      FROM harshith_r.bronze.dq_key_duplicates
+      ORDER BY has_duplicates DESC, duplicate_row_estimate DESC, bronze_table ASC
+      LIMIT 50
+
+  dq_column_profile:
+    dataset: dq_column_profile
+    kind: sql_template
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1200
+    sql: |
+      SELECT
+        source_system,
+        entity,
+        bronze_table,
+        column_name,
+        row_count,
+        null_count,
+        non_null_count,
+        ROUND(null_rate, 4) AS null_rate,
+        CAST(profiled_at AS STRING) AS profiled_at
+      FROM harshith_r.bronze.dq_column_profile
+      ORDER BY null_rate DESC, source_system ASC, entity ASC, column_name ASC
+      LIMIT 300
+
+  dq_quarantine_summary:
+    dataset: quarantine
+    kind: sql_template
+    cache_soft_ttl_s: 300
+    cache_hard_ttl_s: 1200
+    sql: |
+      SELECT
+        source_table,
+        rule,
+        COUNT(*) AS quarantined_rows,
+        CAST(MAX(quarantined_at) AS STRING) AS latest_quarantined_at
+      FROM harshith_r.sliver.quarantine
+      GROUP BY ALL
+      ORDER BY quarantined_rows DESC

@@ -11,7 +11,7 @@ import { MODULE_HOME, moduleHomePath } from "../modules/index.js";
 const DEV_CATEGORY = "Developer Section";
 
 function ModuleTile({ module: m, onOpen }) {
-  const showStats = !(m.id === "aladdin" || m.id === "aladdin-v2");
+  const showStats = !(m.id === "aladdin" || m.id === "aladdin-v2" || m.id === "retail-ai");
   return (
     <button
       className={"tile" + (m.category === DEV_CATEGORY ? " is-dev" : "")}
@@ -64,7 +64,7 @@ export default function Hub() {
 
   const { mainModules, developerModules } = useMemo(() => {
     const allowed = new Set((user.modules || []).map((module) => module.slug));
-    const modules = (data?.modules || []).filter((module) => allowed.has(module.id));
+    const modules = (data?.modules || []).filter((module) => allowed.has(module.id) && module.id !== "aladdin");
     if (category === DEV_CATEGORY) {
       return { mainModules: [], developerModules: modules };
     }

@@ -1,13 +1,12 @@
-// Route owner for Aladdin V2 Assistant. It parses the URL, maps user actions onto the mock store,
-// and passes props to the design-only <AssistantChat>. No layout or styling lives here.
+// Route owner for Aladdin V2 Assistant. Parses the URL, maps user actions onto the live
+// agent_server store, and passes props to the presentational <AssistantChat>.
 import { useEffect, useMemo } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { AssistantChat } from "../../../../components/assistant-chat/index.js";
 import { usePlantQuery } from "../plant.jsx";
-import { DEFAULT_CHAT_ID, NEW_CHAT_ID } from "./dummyData.js";
-import { chatExists, resolveChat, selectView } from "./assistantSelectors.js";
-import { findTurn } from "./assistantReducer.js";
-import { useAssistantStore } from "./useDummyAssistant.jsx";
+import { NEW_CHAT_ID, findTurn } from "./assistantReducer.js";
+import { chatExists, selectView } from "./assistantSelectors.js";
+import { useAssistantStore } from "./useAssistantStore.jsx";
 
 const BASE = "/aladdin-v2";
 export const ASSISTANT = `${BASE}/assistant`;
@@ -17,13 +16,13 @@ function copyText(text) {
   try {
     navigator.clipboard?.writeText(text)?.catch?.(() => {});
   } catch {
-    // Clipboard blocked: the copy state still shows, which is fine for a mock.
+    // Clipboard unavailable.
   }
 }
 
-// URL shapes: /assistant (goes to the default chat), /assistant/new, /assistant/c/:id.
+// URL shapes: /assistant (goes to /assistant/new), /assistant/new, /assistant/c/:id.
 function parseSplat(splat) {
-  if (splat === "") return { redirect: chatPath(DEFAULT_CHAT_ID) };
+  if (splat === "") return { redirect: `${ASSISTANT}/${NEW_CHAT_ID}` };
   if (splat === NEW_CHAT_ID) return { chatId: NEW_CHAT_ID };
   const match = /^c\/([^/]+)$/.exec(splat);
   if (match) return { chatId: match[1] };
@@ -34,33 +33,33 @@ export default function AssistantPage() {
   const params = useParams();
   const navigate = useNavigate();
   const plantQuery = usePlantQuery();
-  const { state, dispatch } = useAssistantStore();
+  const { state, dispatch, ensureConversationLoaded, sendMessage, retryTurn, resumeTurn, stopTurn } =
+    useAssistantStore();
 
   const route = parseSplat((params["*"] || "").replace(/\/+$/, ""));
   const chatId = route.chatId ?? null;
   const known = chatId !== null && chatExists(state, chatId);
 
-  // A chat change ends the transient UI (menus, selected artifact) and stops a run that belongs to another chat.
   useEffect(() => {
-    if (known) dispatch({ type: "reset-transient", chatId });
-  }, [chatId, known, dispatch]);
+    if (known) {
+      dispatch({ type: "reset-transient", chatId });
+      ensureConversationLoaded(chatId);
+    }
+  }, [chatId, known, dispatch, ensureConversationLoaded]);
 
   const view = useMemo(() => (known ? selectView(state, chatId) : null), [state, chatId, known]);
 
   const handlers = useMemo(() => {
-    if (!known) return null;
-    const chat = resolveChat(state, chatId);
+    if (!known || !view) return null;
     const selected = view.conversation.artifacts.find((a) => a.id === view.selectedArtifactId);
 
-    const sendMessage = (text) => {
-      const turnId = `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-      if (chatId === NEW_CHAT_ID) {
-        const newId = `c${Date.now().toString(36)}`;
-        dispatch({ type: "send", text, turnId, chatId: newId, isNew: true, projectId: state.newProjectId });
-        navigate(chatPath(newId));
-      } else {
-        dispatch({ type: "send", text, turnId, chatId, isNew: false });
-      }
+    const handleSend = (text, meta = {}) => {
+      sendMessage({
+        chatId,
+        text,
+        mentions: meta.mentions || [],
+        onConversationCreated: (realId) => navigate(chatPath(realId), { replace: true }),
+      });
     };
 
     return {
@@ -68,12 +67,15 @@ export default function AssistantPage() {
         dispatch({ type: "new-chat" });
         navigate(`${ASSISTANT}/${NEW_CHAT_ID}`);
       },
+      onLocalNote: (text) => dispatch({ type: "local-note", chatId, text }),
       onSearch: (query) => dispatch({ type: "search", query }),
       onSidebarPref: (value) => dispatch({ type: "sidebar-pref", value }),
       onToggleProject: (projectId) => dispatch({ type: "toggle-project", projectId }),
       onSelectChat: (id) => navigate(chatPath(id)),
-      onRevealProject: () => dispatch({ type: "reveal-project", projectId: chat?.projectId }),
-      onBackToCockpit: () => navigate(BASE + plantQuery),
+      onRevealProject: () => {
+        if (view.project?.id) navigate(`${BASE}/projects/${view.project.id}`);
+      },
+      onBackToCockpit: () => navigate(`${BASE}/projects`),
       onToggleThought: (turnId) => dispatch({ type: "toggle-thought", turnId }),
       onCopyTurn: (turnId) => {
         const turn = findTurn(state, turnId);
@@ -82,8 +84,9 @@ export default function AssistantPage() {
       },
       onFeedback: (turnId, value) => dispatch({ type: "feedback", turnId, value }),
       onReason: (turnId, reason) => dispatch({ type: "reason", turnId, reason }),
-      onRetry: (turnId) => dispatch({ type: "retry", turnId, chatId }),
-      onVersion: (turnId, delta) => dispatch({ type: "version", turnId, delta }),
+      onRetry: (turnId) => retryTurn({ chatId, turnId }),
+      onResumeInterrupt: (decisions) => resumeTurn({ decisions }),
+      onVersion: () => {},
       onSelectArtifact: (artifactId) => dispatch({ type: "select-artifact", artifactId }),
       onToggleArtifacts: () => dispatch({ type: "toggle-artifacts" }),
       onCopyArtifact: () => {
@@ -91,12 +94,15 @@ export default function AssistantPage() {
         dispatch({ type: "copy-artifact" });
       },
       onArtifactView: (artifactView) => dispatch({ type: "artifact-view", view: artifactView }),
-      onToggleProjectMenu: () => dispatch({ type: "toggle-menu" }),
-      onPickProject: (projectId) => dispatch({ type: "pick-project", projectId }),
-      onSend: sendMessage,
-      onSuggestion: sendMessage,
+      onToggleProjectMenu: () => {},
+      onPickProject: () => {},
+      onToggleModelMenu: () => dispatch({ type: "toggle-model-menu" }),
+      onPickModel: (modelId) => dispatch({ type: "pick-model", modelId }),
+      onSend: handleSend,
+      onSuggestion: handleSend,
+      onStop: stopTurn,
     };
-  }, [known, state, chatId, view, dispatch, navigate, plantQuery]);
+  }, [known, view, state, chatId, dispatch, navigate, plantQuery, sendMessage, retryTurn, resumeTurn, stopTurn]);
 
   if (route.redirect) return <Navigate to={route.redirect} replace />;
   if (!known) return <Navigate to={ASSISTANT} replace />;

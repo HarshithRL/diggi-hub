@@ -1,0 +1,21 @@
+# Module registry. Access policies are managed in the database by administrators.
+# Sync registry metadata only; never create, replace or reset permission mappings.
+schema_version: 1
+modules:
+  - id: M01
+    name: Aladdin
+    type: chat_agent
+    description: Conversational AI assistant.
+    is_active: true
+
+  - id: M02
+    name: Custom Agent Orchestrator
+    type: agent_builder
+    description: Build domain-specific modules with custom agent harnesses.
+    is_active: false
+
+  - id: M03
+    name: Custom Ontology Definer
+    type: productivity
+    description: Build ontologies, semantic layers and dashboard artifacts.
+    is_active: false

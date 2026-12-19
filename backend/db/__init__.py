@@ -1,4 +1,10 @@
-"""Local Postgres schema and seed data for Etex Hub.
+"""DiggiHub control-plane database (users, modules, models, connectors, access)."""
 
-Run the setup with `python -m db.init_db` from `backend/`.
-"""
+from db.connection import check_db, close_db, get_db, resolve_backend
+
+__all__ = [
+    "check_db",
+    "close_db",
+    "get_db",
+    "resolve_backend",
+]

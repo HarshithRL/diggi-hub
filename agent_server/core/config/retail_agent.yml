@@ -1,0 +1,16 @@
+agent:
+  name: retail
+  # System prompt is AGENTS.md from the retail harness (loaded in retail_agent.py).
+  system_prompt: core/harness/retail/AGENTS.md
+  model_alias: default          # main Assistant; page dock forces small
+  auth_mode: user               # OBO; local_dev_fallback via models.yaml
+  allowed_aliases: [default, haiku, fast, reasoning, small]
+  # Tools are resolved in Python (build_main_tools); do not put names here.
+  tools: []
+  recursion_limit: 25
+
+mlflow:
+  backend: local
+  local:
+    tracking_uri: sqlite:///mlflow.db
+    experiment_name: diggi-hub-retail

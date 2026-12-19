@@ -2,9 +2,12 @@
 # Model registry: the ONLY place model service names, wire APIs and
 # capabilities live. Application code requests aliases (bottom of file).
 #
-# Choose the environment with ONE variable:
-#   MODEL_FACTORY_ENVIRONMENT=diggibyte     (default below: diggibyte)
-# Diggibyte uses Databricks AI Gateway system.ai.<model-id> names (ids unchanged).
+# Catalog metadata supplied by the user; not verified against a live workspace.
+# IDs are internal stable keys, NOT Databricks serving endpoint names.
+# Null endpoints must be explicitly resolved and verified before invocation.
+#
+# Choose the environment with ONE variable (aligned with DIGGI_WORKSPACE):
+#   MODEL_FACTORY_ENVIRONMENT=dev|hak       (default below: hak)
 # Swap the whole file with MODEL_FACTORY_REGISTRY if needed.
 #
 # Profile values marked VERIFY are conservative placeholders. Run
@@ -32,13 +35,22 @@ naming:
   schema: ai
   suffix: unused
 
-default_environment: diggibyte
+default_environment: hak
 
 environments:
-  diggibyte:
+  # Matches backend/config/workspace.yml keys (and DIGGI_WORKSPACE).
+  # Same system.ai.* catalog is OK when hosts differ (multi-workspace).
+  dev:
     catalog: system
     service_env: unused
     host: https://adb-7488500312027058.18.azuredatabricks.net
+
+  hak:
+    catalog: system
+    service_env: unused
+    host: https://diggibyte.databricks.com
+    # MLflow AI Gateway (Responses API) — distinct from the diggibyte custom domain used for CLI auth.
+    gateway_host: https://dbc-a1adf718-02a7.cloud.databricks.com
 
 defaults:
   timeout: 60
@@ -47,11 +59,16 @@ defaults:
 models:
 
   # ── Anthropic ──────────────────────────────────────────────────────────────
-  claude-sonnet-4-6:
+  claude-fable-5.2:
+    name: Claude Fable 5.2
     kind: chat
     api: responses
     family: anthropic
-    description: Primary agent model; strong tool use and long-context reasoning.
+    publisher: system.ai
+    release_date: "2026-11-09"
+    endpoint_name: null
+    is_active: true
+    description: Claude Fable 5.2.
     params: { max_tokens: 8192 }
     capabilities: { temperature: true, structured_output_method: function_calling }
     profile:
@@ -62,10 +79,240 @@ models:
       image_inputs: true
       reasoning_output: true
 
-  claude-haiku-4-5:
+  claude-haiku-5.5:
+    name: Claude Haiku 5.5
     kind: chat
     api: responses
     family: anthropic
+    publisher: system.ai
+    release_date: "2026-10-07"
+    endpoint_name: null
+    is_active: true
+    service_name: "{catalog}.ai.claude-haiku-5-5"
+    description: Fast, low-cost Claude Haiku 5.5.
+    params: { max_tokens: 4096 }
+    capabilities: { temperature: true, structured_output_method: function_calling }
+    profile:
+      max_input_tokens: 200000
+      max_output_tokens: 64000
+      tool_calling: true
+      structured_output: false
+      image_inputs: true
+      reasoning_output: true
+
+  claude-sonnet-5.5:
+    name: Claude Sonnet 5.5
+    kind: chat
+    api: responses
+    family: anthropic
+    publisher: system.ai
+    release_date: "2026-09-28"
+    endpoint_name: null
+    is_active: true
+    service_name: "{catalog}.ai.claude-sonnet-5-5"
+    description: Claude Sonnet 5.5.
+    params: { max_tokens: 8192 }
+    capabilities: { temperature: true, structured_output_method: function_calling }
+    profile:
+      max_input_tokens: 200000
+      max_output_tokens: 64000
+      tool_calling: true
+      structured_output: false
+      image_inputs: true
+      reasoning_output: true
+
+  claude-opus-5.5:
+    name: Claude Opus 5.5
+    kind: chat
+    api: responses
+    family: anthropic
+    publisher: system.ai
+    release_date: "2026-09-22"
+    endpoint_name: null
+    is_active: true
+    service_name: "{catalog}.ai.claude-opus-5-5"
+    description: Claude Opus 5.5 for deep reasoning.
+    params: { max_tokens: 8192 }
+    capabilities: { temperature: true, structured_output_method: function_calling }
+    profile:
+      max_input_tokens: 200000
+      max_output_tokens: 64000
+      tool_calling: true
+      structured_output: false
+      image_inputs: true
+      reasoning_output: true
+
+  claude-fable-5.1:
+    name: Claude Fable 5.1
+    kind: chat
+    api: responses
+    family: anthropic
+    publisher: system.ai
+    release_date: "2026-09-01"
+    endpoint_name: null
+    is_active: true
+    description: Claude Fable 5.1.
+    params: { max_tokens: 8192 }
+    capabilities: { temperature: true, structured_output_method: function_calling }
+    profile:
+      max_input_tokens: 200000
+      max_output_tokens: 64000
+      tool_calling: true
+      structured_output: false
+      image_inputs: true
+      reasoning_output: true
+
+  claude-opus-5:
+    name: Claude Opus 5
+    kind: chat
+    api: responses
+    family: anthropic
+    publisher: system.ai
+    release_date: "2026-07-24"
+    endpoint_name: null
+    is_active: true
+    description: Claude Opus 5.
+    params: { max_tokens: 8192 }
+    capabilities: { temperature: true, structured_output_method: function_calling }
+    profile:
+      max_input_tokens: 200000
+      max_output_tokens: 64000
+      tool_calling: true
+      structured_output: false
+      image_inputs: true
+      reasoning_output: true
+
+  claude-sonnet-5:
+    name: Claude Sonnet 5
+    kind: chat
+    api: responses
+    family: anthropic
+    publisher: system.ai
+    release_date: "2026-06-30"
+    endpoint_name: null
+    is_active: true
+    description: Claude Sonnet 5.
+    params: { max_tokens: 8192 }
+    capabilities: { temperature: true, structured_output_method: function_calling }
+    profile:
+      max_input_tokens: 200000
+      max_output_tokens: 64000
+      tool_calling: true
+      structured_output: false
+      image_inputs: true
+      reasoning_output: true
+
+  claude-fable-5:
+    name: Claude Fable 5
+    kind: chat
+    api: responses
+    family: anthropic
+    publisher: system.ai
+    release_date: "2026-06-09"
+    endpoint_name: null
+    is_active: true
+    description: Claude Fable 5.
+    params: { max_tokens: 8192 }
+    capabilities: { temperature: true, structured_output_method: function_calling }
+    profile:
+      max_input_tokens: 200000
+      max_output_tokens: 64000
+      tool_calling: true
+      structured_output: false
+      image_inputs: true
+      reasoning_output: true
+
+  claude-opus-4.8:
+    name: Claude Opus 4.8
+    kind: chat
+    api: responses
+    family: anthropic
+    publisher: system.ai
+    release_date: "2026-05-28"
+    endpoint_name: null
+    is_active: true
+    description: Claude Opus 4.8.
+    params: { max_tokens: 8192 }
+    capabilities: { temperature: true, structured_output_method: function_calling }
+    profile:
+      max_input_tokens: 200000
+      max_output_tokens: 64000
+      tool_calling: true
+      structured_output: false
+      image_inputs: true
+      reasoning_output: true
+
+  claude-opus-4.7:
+    name: Claude Opus 4.7
+    kind: chat
+    api: responses
+    family: anthropic
+    publisher: system.ai
+    release_date: "2026-04-16"
+    endpoint_name: null
+    is_active: true
+    description: Claude Opus 4.7.
+    params: { max_tokens: 8192 }
+    capabilities: { temperature: true, structured_output_method: function_calling }
+    profile:
+      max_input_tokens: 200000
+      max_output_tokens: 64000
+      tool_calling: true
+      structured_output: false
+      image_inputs: true
+      reasoning_output: true
+
+  claude-sonnet-4.6:
+    name: Claude Sonnet 4.6
+    kind: chat
+    api: responses
+    family: anthropic
+    publisher: system.ai
+    release_date: "2026-02-16"
+    endpoint_name: null
+    is_active: true
+    service_name: "{catalog}.ai.claude-sonnet-4-6"
+    description: Primary agent model; strong tool use and long-context reasoning.
+    params: { max_tokens: 8192 }
+    capabilities: { temperature: true, structured_output_method: function_calling }
+    profile:
+      max_input_tokens: 200000
+      max_output_tokens: 64000
+      tool_calling: true
+      structured_output: false
+      image_inputs: true
+      reasoning_output: true
+
+  claude-opus-4.6:
+    name: Claude Opus 4.6
+    kind: chat
+    api: responses
+    family: anthropic
+    publisher: system.ai
+    release_date: "2026-02-06"
+    endpoint_name: null
+    is_active: true
+    description: Claude Opus 4.6.
+    params: { max_tokens: 8192 }
+    capabilities: { temperature: true, structured_output_method: function_calling }
+    profile:
+      max_input_tokens: 200000
+      max_output_tokens: 64000
+      tool_calling: true
+      structured_output: false
+      image_inputs: true
+      reasoning_output: true
+
+  claude-haiku-4.5:
+    name: Claude Haiku 4.5
+    kind: chat
+    api: responses
+    family: anthropic
+    publisher: system.ai
+    release_date: "2025-12-19"
+    endpoint_name: null
+    is_active: true
+    service_name: "{catalog}.ai.claude-haiku-4-5"
     description: Fast, low-cost Claude for routing, extraction and classification.
     params: { max_tokens: 4096 }
     capabilities: { temperature: true, structured_output_method: function_calling }
@@ -77,55 +324,77 @@ models:
       image_inputs: true
       reasoning_output: true
 
-  # ── OpenAI ─────────────────────────────────────────────────────────────────
-  gpt-5:
+  claude-opus-4.5:
+    name: Claude Opus 4.5
     kind: chat
     api: responses
-    family: openai
-    description: OpenAI reasoning model.
+    family: anthropic
+    publisher: system.ai
+    release_date: "2025-11-24"
+    endpoint_name: null
+    is_active: true
+    description: Claude Opus 4.5.
     params: { max_tokens: 8192 }
-    capabilities: { temperature: false, structured_output_method: function_calling }
+    capabilities: { temperature: true, structured_output_method: function_calling }
     profile:
-      max_input_tokens: 272000
-      max_output_tokens: 128000
+      max_input_tokens: 200000
+      max_output_tokens: 64000
       tool_calling: true
-      structured_output: false     # flip to true once healthcheck confirms json_schema passthrough
+      structured_output: false
       image_inputs: true
       reasoning_output: true
-      temperature: false
 
-  gpt-5-4-mini:
+  claude-sonnet-4.5:
+    name: Claude Sonnet 4.5
     kind: chat
     api: responses
-    family: openai
-    description: Small, fast OpenAI model.
-    params: { max_tokens: 4096 }
-    capabilities: { temperature: false, structured_output_method: function_calling }   # VERIFY temperature
-    profile:
-      max_input_tokens: 128000     # VERIFY (conservative)
-      tool_calling: true
-      structured_output: false
-      reasoning_output: true
-
-  gpt-5-6-luna:
-    kind: chat
-    api: responses
-    family: openai
-    description: OpenAI GPT-5.6 Luna.
+    family: anthropic
+    publisher: system.ai
+    release_date: "2025-10-03"
+    endpoint_name: null
+    is_active: true
+    description: Claude Sonnet 4.5.
     params: { max_tokens: 8192 }
-    capabilities: { temperature: false, structured_output_method: function_calling }   # VERIFY temperature
+    capabilities: { temperature: true, structured_output_method: function_calling }
     profile:
-      max_input_tokens: 128000     # VERIFY (conservative)
+      max_input_tokens: 200000
+      max_output_tokens: 64000
       tool_calling: true
       structured_output: false
+      image_inputs: true
       reasoning_output: true
 
-  # ── Meta (Databricks-hosted) ──────────────────────────────────────────────
-  llama-4-maverick:
+  claude-opus-4.1:
+    name: Claude Opus 4.1
     kind: chat
     api: responses
-    family: meta
-    description: Open-weights Llama 4 Maverick.
+    family: anthropic
+    publisher: system.ai
+    release_date: "2025-09-04"
+    endpoint_name: null
+    is_active: true
+    description: Claude Opus 4.1.
+    params: { max_tokens: 8192 }
+    capabilities: { temperature: true, structured_output_method: function_calling }
+    profile:
+      max_input_tokens: 200000
+      max_output_tokens: 64000
+      tool_calling: true
+      structured_output: false
+      image_inputs: true
+      reasoning_output: true
+
+  # ── Qwen ───────────────────────────────────────────────────────────────────
+  openjev-qwen3.5-4b:
+    name: Openjev Qwen3.5 4B
+    kind: chat
+    api: responses
+    family: qwen
+    publisher: system.ai
+    release_date: "2026-10-01"
+    endpoint_name: null
+    is_active: true
+    description: Compact Openjev Qwen3.5 4B model.
     params: { max_tokens: 4096 }
     capabilities: { temperature: true, structured_output_method: function_calling }
     profile:
@@ -134,45 +403,135 @@ models:
       structured_output: false
       reasoning_output: false
 
-  meta-llama-3-3-70b-instruct:
+  qwen3.5-122b-a10b:
+    name: Qwen3.5 122B A10B
     kind: chat
-    api: chat_completions          # your workspace exposes this one via /chat/completions
-    family: meta
-    description: Llama 3.3 70B Instruct.
-    params: { max_tokens: 2048 }
+    api: responses
+    family: qwen
+    publisher: system.ai
+    release_date: "2026-04-23"
+    endpoint_name: null
+    is_active: true
+    description: Qwen3.5 122B A10B MoE model.
+    params: { max_tokens: 8192 }
     capabilities: { temperature: true, structured_output_method: function_calling }
     profile:
-      max_input_tokens: 128000
+      max_input_tokens: 128000     # VERIFY (conservative)
       tool_calling: true           # VERIFY via healthcheck
       structured_output: false
       reasoning_output: false
+
+  # ── OpenAI (Hak / diggibyte system.ai) ─────────────────────────────────────
+  gpt-6.3-astra:
+    name: GPT 6.3 Astra
+    kind: chat
+    api: responses
+    family: openai
+    publisher: system.ai
+    release_date: "2026-12-11"
+    endpoint_name: null
+    is_active: true
+    service_name: "{catalog}.ai.gpt-6-3-astra"
+    description: GPT 6.3 Astra.
+    params: { max_tokens: 8192 }
+    capabilities: { temperature: true, structured_output_method: function_calling }
+    profile:
+      max_input_tokens: 200000
+      max_output_tokens: 64000
+      tool_calling: true
+      structured_output: false
+      image_inputs: true
+      reasoning_output: true
+
+  gpt-6.2-sol:
+    name: GPT 6.2 Sol
+    kind: chat
+    api: responses
+    family: openai
+    publisher: system.ai
+    release_date: "2026-11-17"
+    endpoint_name: null
+    is_active: true
+    service_name: "{catalog}.ai.gpt-6-2-sol"
+    description: GPT 6.2 Sol.
+    params: { max_tokens: 8192 }
+    capabilities: { temperature: true, structured_output_method: function_calling }
+    profile:
+      max_input_tokens: 200000
+      max_output_tokens: 64000
+      tool_calling: true
+      structured_output: false
+      image_inputs: true
+      reasoning_output: true
+
+  # ── OpenAI OSS ─────────────────────────────────────────────────────────────
+  gpt-oss-20b:
+    name: GPT OSS 20B
+    kind: chat
+    api: responses
+    family: openai
+    publisher: system.ai
+    release_date: "2025-08-03"
+    endpoint_name: null
+    is_active: true
+    description: Open-weights GPT OSS 20B.
+    params: { max_tokens: 4096 }
+    capabilities: { temperature: true, structured_output_method: function_calling }
+    profile:
+      max_input_tokens: 128000     # VERIFY (conservative)
+      tool_calling: true           # VERIFY via healthcheck
+      structured_output: false
+      reasoning_output: true
+
+  gpt-oss-120b:
+    name: GPT OSS 120B
+    kind: chat
+    api: responses
+    family: openai
+    publisher: system.ai
+    release_date: "2025-08-03"
+    endpoint_name: null
+    is_active: true
+    description: Open-weights GPT OSS 120B.
+    params: { max_tokens: 8192 }
+    capabilities: { temperature: true, structured_output_method: function_calling }
+    profile:
+      max_input_tokens: 128000     # VERIFY (conservative)
+      tool_calling: true           # VERIFY via healthcheck
+      structured_output: false
+      reasoning_output: true
 
   # ── Embeddings ─────────────────────────────────────────────────────────────
-  gte-large-en-v1-5:
+  gte-large-en:
+    name: Gte Large EN
     kind: embeddings
     api: embeddings
     family: other
-    description: GTE Large (English) v1.5 embeddings, 1024 dimensions, 8192-token context.
+    publisher: system.ai
+    release_date: "2023-11-10"
+    endpoint_name: null
+    is_active: true
+    service_name: "{catalog}.ai.gte-large-en-v1-5"
+    description: GTE Large (English) embeddings, 1024 dimensions, 8192-token context.
 
 # ── Logical aliases: what application code asks for ─────────────────────────
 aliases:
-  default: claude-haiku-4-5        # the cost assistant (agent_server) runs on this
-  summary: claude-sonnet-4-6       # scrap AI themes and projects
-  fast: claude-haiku-4-5
-  haiku: claude-haiku-4-5
-  reasoning: gpt-5
-  small: gpt-5-4-mini
-  open-weights: llama-4-maverick
-  embeddings: gte-large-en-v1-5
-
-# Laptop only (ignored in Databricks Apps): every chat request uses this alias, through the
-# AI Gateway with your CLI profile. Remove it to keep each requested alias.
-# No fallback chain runs locally.
-local_chat_alias: default
+  default: claude-haiku-5.5
+  summary: claude-sonnet-5.5
+  fast: claude-haiku-5.5
+  haiku: claude-haiku-5.5
+  reasoning: claude-opus-5.5
+  astra: gpt-6.3-astra
+  sol: gpt-6.2-sol
+  small: gpt-oss-20b
+  open-weights: gpt-oss-120b
+  embeddings: gte-large-en
 
 # ── Ordered fallbacks used by ModelFallbackMiddleware (cross-vendor on purpose)
 fallbacks:
-  default: [claude-sonnet-4-6, gpt-5]
-  fast: [gpt-5-4-mini, meta-llama-3-3-70b-instruct]
-  haiku: [gpt-5-4-mini, meta-llama-3-3-70b-instruct]
-  reasoning: [claude-sonnet-4-6]
+  default: [claude-sonnet-5.5, gpt-6.2-sol]
+  fast: [gpt-6.2-sol, gpt-oss-20b]
+  haiku: [gpt-6.2-sol, gpt-oss-20b]
+  reasoning: [claude-sonnet-5.5, gpt-6.3-astra]
+  astra: [gpt-6.2-sol, claude-opus-5.5]
+  sol: [claude-haiku-5.5, gpt-oss-20b]

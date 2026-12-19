@@ -1,67 +1,53 @@
 import {
-  Database,
-  Gauge,
-  Layers,
-  LayoutGrid,
+  FolderKanban,
   MessageCircle,
   MessageSquare,
-  Scissors,
-  Timer,
+  SlidersHorizontal,
 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import ModuleLayout from "../ModuleLayout.jsx";
 import ChatDock from "./assistant/ChatDock.jsx";
 import { AladdinV2AssistantProvider, useAladdinV2Assistant } from "./assistant/pageContext.jsx";
-import Cockpit from "./Cockpit.jsx";
-import CostBlocks from "./CostBlocks.jsx";
-import DataPage from "./DataPage.jsx";
-import Downtime from "./Downtime.jsx";
-import Matrix from "./Matrix.jsx";
-import Scrap from "./Scrap.jsx";
 import AssistantPage, { ASSISTANT } from "./assistant-page/AssistantPage.jsx";
-import { AssistantStoreProvider } from "./assistant-page/useDummyAssistant.jsx";
-import { usePlantQuery } from "./plant.jsx";
+import { AssistantStoreProvider } from "./assistant-page/useAssistantStore.jsx";
+import Personalization from "./Personalization.jsx";
+import ProjectsPage, { PROJECTS_PATH } from "./projects/ProjectsPage.jsx";
 
 const BASE = "/aladdin-v2";
 const CHAT = `${BASE}/chat`;
+const PERSONALIZATION = `${BASE}/personalization`;
 
 // Entries with `hidden: true` stay routed but are omitted from the sidebar.
 const NAV_ALL = [
-  { to: BASE, label: "Cockpit", icon: Gauge, match: "dashboard" },
-  { to: `${BASE}/blocks`, label: "cost blocks", icon: Layers, match: "blocks" },
-  { to: `${BASE}/downtime`, label: "Downtime", icon: Timer, match: "downtime", hidden: true },
-  { to: `${BASE}/scrap`, label: "Scrap", icon: Scissors, match: "scrap" },
-  { to: `${BASE}/matrix`, label: "Matrix", icon: LayoutGrid, match: "matrix" },
   { to: ASSISTANT, label: "Assistant", icon: MessageSquare, match: "assistant" },
+  { to: PROJECTS_PATH, label: "Projects", icon: FolderKanban, match: "projects" },
+  { to: PERSONALIZATION, label: "Personalization", icon: SlidersHorizontal, match: "personalization" },
   { to: CHAT, label: "Assistant", icon: MessageCircle, match: "chat", hidden: true },
-  { to: `${BASE}/data`, label: "Data", icon: Database, match: "data", hidden: true },
 ];
 const NAV = NAV_ALL.filter((link) => !link.hidden);
 
-// Pages that take ?plant= keep it when you move between them.
-const PLANT_PAGES = new Set(["dashboard", "blocks", "matrix"]);
-
-// Old /aladdin-v2/chat links (and the rail's Assistant tab) open the dock, then land on the cockpit.
+// Old /aladdin-v2/chat links redirect into the Assistant page.
 function OpenAssistant() {
   const location = useLocation();
   const { conversationId } = useParams();
   const { ask, open } = useAladdinV2Assistant();
-  const q = usePlantQuery();
   const asked = useRef(false);
   const draft = typeof location.state?.draft === "string" ? location.state.draft : "";
   useEffect(() => {
-    if (asked.current) return; // StrictMode runs effects twice; ask once.
+    if (asked.current) return;
     asked.current = true;
     if (draft) ask(draft);
     else open({ conversationId });
   }, [ask, open, draft, conversationId]);
-  return <Navigate to={BASE + q} replace />;
+  return <Navigate to={conversationId ? `${ASSISTANT}/c/${conversationId}` : ASSISTANT} replace />;
 }
 
 export default function AladdinV2Module() {
-  const q = usePlantQuery();
-  const navLinks = NAV.map((n) => (PLANT_PAGES.has(n.match) ? { ...n, to: n.to + q } : n));
+  const { pathname } = useLocation();
+  const inProjectWorkspace =
+    pathname.startsWith(`${PROJECTS_PATH}/`) && pathname !== `${PROJECTS_PATH}/`;
+
   return (
     <AladdinV2AssistantProvider>
       <AssistantStoreProvider>
@@ -73,26 +59,25 @@ export default function AladdinV2Module() {
                 title="Aladdin V2"
                 railLabel="Diggibyte AI Aladdin V2"
                 basePath={BASE}
-                chatPath={CHAT}
-                navLinks={navLinks}
+                chatPath={ASSISTANT}
+                navLinks={NAV}
                 allPagesDashboard
+                hideRail={inProjectWorkspace}
               />
             }
           >
-            <Route index element={<Cockpit />} />
-            <Route path="blocks" element={<CostBlocks />} />
-            <Route path="downtime" element={<Downtime />} />
-            <Route path="scrap" element={<Scrap />} />
-            <Route path="matrix" element={<Matrix />} />
+            <Route index element={<Navigate to={ASSISTANT} replace />} />
+            <Route path="assistant/*" element={<AssistantPage />} />
+            <Route path="projects/*" element={<ProjectsPage />} />
+            <Route path="personalization" element={<Personalization />} />
+            <Route path="matrix" element={<Navigate to={PERSONALIZATION} replace />} />
             <Route path="chat" element={<OpenAssistant />} />
             <Route path="chat/c/:conversationId" element={<OpenAssistant />} />
-            <Route path="assistant/*" element={<AssistantPage />} />
-            <Route path="data" element={<DataPage />} />
-            <Route path="*" element={<Navigate to={BASE} replace />} />
+            <Route path="*" element={<Navigate to={ASSISTANT} replace />} />
           </Route>
         </Routes>
       </AssistantStoreProvider>
-      {/* Mounted once for the whole cost module, so the conversation survives page changes. */}
+      {/* Mounted once for the whole module, hidden on pages with their own chat UI. */}
       <ChatDock />
     </AladdinV2AssistantProvider>
   );

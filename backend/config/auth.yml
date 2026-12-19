@@ -1,0 +1,4 @@
+# Databricks Apps on-behalf-of auth (documented; package constant is source of truth).
+# Workspace host + CLI profile live in workspace.yml (DIGGI_WORKSPACE=dev|hak).
+app:
+  forwarded_token_header: x-forwarded-access-token

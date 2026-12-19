@@ -1,0 +1,306 @@
+# Northvale Retain AI — Typed Ontology Schema (ontology skill compatible)
+# Defines entity types, required/enum constraints, typed relations, cardinality,
+# acyclicity rules, and intentional column-sparsity annotations for DQ triage.
+
+version: "1.0.0"
+domain: northvale_retain_ai
+catalog: harshith_r
+
+types:
+  Customer:
+    required: [customer_id, customer_name, customer_type, tier, region]
+    enums:
+      customer_type: [NAT_DIST, REG_MERCH, INSTALLER, PREFAB_OEM, RETAIL, LARGE_CONTR, EXPORT]
+      tier: [STRATEGIC, KEY, CORE, TAIL]
+      region: [DACH, BENELUX, FRANCE, IBERIA, NORDICS, CEE, Unassigned]
+    primary_key: customer_id
+    uc_table: harshith_r.sliver.dim_customer
+
+  AccountManager:
+    required: [am_id, am_name, team]
+    primary_key: am_id
+    uc_table: harshith_r.sliver.dim_account_manager
+
+  Plant:
+    required: [plant_code, plant_name, region]
+    primary_key: plant_code
+    uc_table: harshith_r.sliver.dim_plant
+
+  Product:
+    required: [material_no, division_code]
+    primary_key: material_no
+    uc_table: harshith_r.sliver.dim_product
+
+  SalesOrder:
+    required: [order_no, customer_id, order_date]
+    primary_key: order_no
+    uc_table: harshith_r.sliver.fact_sales_order
+
+  SalesOrderLine:
+    required: [order_no, line_no, material_no]
+    uc_table: harshith_r.sliver.fact_sales_order_line
+
+  Delivery:
+    required: [delivery_no, order_no, shipping_plant]
+    primary_key: delivery_no
+    uc_table: harshith_r.sliver.fact_delivery
+
+  Invoice:
+    required: [invoice_no, customer_id]
+    primary_key: invoice_no
+    uc_table: harshith_r.sliver.fact_invoice
+
+  Quote:
+    required: [quote_no, status]
+    primary_key: quote_no
+    uc_table: harshith_r.sliver.fact_quote
+
+  QualityCase:
+    required: [case_no, defect_code]
+    primary_key: case_no
+    uc_table: harshith_r.sliver.fact_quality_case
+
+  ServiceTicket:
+    required: [ticket_no, opened_date]
+    primary_key: ticket_no
+    uc_table: harshith_r.sliver.fact_service_ticket
+
+  CRMInteraction:
+    required: [interaction_id]
+    primary_key: interaction_id
+    uc_table: harshith_r.sliver.fact_crm_interaction
+
+  PriceEvent:
+    required: [price_event_id, region]
+    primary_key: price_event_id
+    uc_table: harshith_r.sliver.fact_price_event
+
+  MarketIndex:
+    required: [country, month_start]
+    uc_table: harshith_r.sliver.ext_market_index
+
+  RiskPrediction:
+    required: [customer_id, as_of_date, churn_probability, risk_band, split]
+    enums:
+      risk_band: [High, Medium, Low]
+      split: [validation, test, score]
+      action_type: [early_warning, win_back]
+    uc_table: harshith_r.gold.ml_prediction
+
+  ShapExplanation:
+    required: [customer_id, as_of_date, rank, feature, theme, shap_value, direction]
+    enums:
+      direction: ["raises risk", "lowers risk"]
+      theme: [Ordering, Product mix, Delivery, Quality, Service, Commercial, Payment, Relationship, Market, Profile]
+    uc_table: harshith_r.gold.ml_explanation
+
+  EvidenceItem:
+    required: [customer_id, as_of_date, evidence_id, evidence_type, evidence_text]
+    enums:
+      evidence_type: [shap, delivery, quality, crm]
+    uc_table: harshith_r.ai_module.case_evidence
+
+  RetentionProposal:
+    required: [customer_id, as_of_date, suggested_action, recommendation_text]
+    enums:
+      suggested_action:
+        - schedule_am_call
+        - offer_delivery_recovery_plan
+        - investigate_quality_batch
+        - review_open_quotes
+        - resolve_payment_overdue
+        - monitor_only
+    uc_table: harshith_r.ai_module.case_recommendation
+
+  PlaybookRule:
+    required: [rule_id, name, trigger, owner, action_code]
+    primary_key: rule_id
+
+  ReviewDecision:
+    required: [customer_id, as_of_date, decision, reviewer]
+    enums:
+      decision: [approve, edit, reject]
+    uc_table: harshith_r.ai_module.case_review
+
+  ModelArtifact:
+    required: [model_name, alias]
+    enums:
+      alias: [prod, challenger, baseline]
+
+  DataQualityCheck:
+    required: [source_system, entity, status]
+    enums:
+      status: [PASS, UNDER, OVER, NO_EXPECTED, OK, EMPTY, RESCUED_ROWS, NULL_KEYS, QUARANTINED]
+    uc_table: harshith_r.bronze.dq_source_summary
+
+  QuarantineRecord:
+    required: [source_table, business_key, rule]
+    uc_table: harshith_r.sliver.quarantine
+
+  MetricViewAsset:
+    required: [full_name, source_table, measures, dimensions]
+
+  LineageNode:
+    required: [id, label, layer]
+    enums:
+      layer: [source, bronze, dq, silver, gold_ml, gold_mart, metric_view, ai_module, persona]
+
+relations:
+  managed_by:
+    from_types: [Customer]
+    to_types: [AccountManager]
+    cardinality: many_to_one
+
+  places_order:
+    from_types: [Customer]
+    to_types: [SalesOrder]
+    cardinality: one_to_many
+
+  has_line:
+    from_types: [SalesOrder]
+    to_types: [SalesOrderLine]
+    cardinality: one_to_many
+
+  references_product:
+    from_types: [SalesOrderLine]
+    to_types: [Product]
+    cardinality: many_to_one
+
+  fulfilled_by:
+    from_types: [SalesOrder]
+    to_types: [Delivery]
+    cardinality: one_to_many
+
+  shipped_from:
+    from_types: [Delivery]
+    to_types: [Plant]
+    cardinality: many_to_one
+
+  billed_with:
+    from_types: [Customer]
+    to_types: [Invoice]
+    cardinality: one_to_many
+
+  receives_quote:
+    from_types: [Customer]
+    to_types: [Quote]
+    cardinality: one_to_many
+
+  raises_quality_case:
+    from_types: [Customer]
+    to_types: [QualityCase]
+    cardinality: one_to_many
+
+  opens_service_ticket:
+    from_types: [Customer]
+    to_types: [ServiceTicket]
+    cardinality: one_to_many
+
+  has_crm_interaction:
+    from_types: [Customer]
+    to_types: [CRMInteraction]
+    cardinality: one_to_many
+
+  affected_by_price_event:
+    from_types: [Customer]
+    to_types: [PriceEvent]
+    cardinality: many_to_many
+
+  benchmarked_against:
+    from_types: [Customer]
+    to_types: [MarketIndex]
+    cardinality: many_to_one
+
+  scored_with:
+    from_types: [Customer]
+    to_types: [RiskPrediction]
+    cardinality: one_to_many
+
+  explained_by:
+    from_types: [RiskPrediction]
+    to_types: [ShapExplanation]
+    cardinality: one_to_many
+
+  supported_by_evidence:
+    from_types: [RetentionProposal]
+    to_types: [EvidenceItem]
+    cardinality: many_to_many
+
+  maps_to_playbook:
+    from_types: [RetentionProposal]
+    to_types: [PlaybookRule]
+    cardinality: many_to_one
+
+  reviewed_by:
+    from_types: [RetentionProposal]
+    to_types: [ReviewDecision]
+    cardinality: one_to_many
+
+  produced_by_model:
+    from_types: [RiskPrediction]
+    to_types: [ModelArtifact]
+    cardinality: many_to_one
+
+  feeds_into:
+    from_types: [LineageNode]
+    to_types: [LineageNode]
+    cardinality: many_to_many
+    acyclic: true
+
+  derives_from:
+    from_types: [MetricViewAsset, RetentionProposal, EvidenceItem]
+    to_types: [RiskPrediction, SalesOrder, Delivery, QualityCase, Quote, CRMInteraction]
+    cardinality: many_to_many
+    acyclic: true
+
+# Intentional / expected sparsity from Northvale generator v1.1.0 & B2B domain semantics.
+# Used by the Data Quality page to separate expected nulls from unexpected data defects.
+expected_sparse_columns:
+  - source_system: erp
+    entity: customers
+    column_name: blocked_flag
+    reason: Populated only when an account is on credit or compliance hold.
+  - source_system: erp
+    entity: customers
+    column_name: parent_group_no
+    reason: Null for standalone customers not belonging to a parent holding group.
+  - source_system: erp
+    entity: customers
+    column_name: rebate_agreement
+    reason: SAP-style flag ('X') present only for contracted rebate customers.
+  - source_system: erp
+    entity: sales_orders
+    column_name: source_quote_no
+    reason: Null for direct/repeat orders placed without an upstream RFQ quote.
+  - source_system: crm
+    entity: users
+    column_name: leave_date
+    reason: Null for active account managers; populated only after departure (S4).
+  - source_system: crm
+    entity: account_owner_history
+    column_name: valid_to
+    reason: Null marks the currently active account owner row.
+  - source_system: crm
+    entity: quotes
+    column_name: won_order_no
+    reason: Populated only when quote status is WON.
+  - source_system: service
+    entity: tickets
+    column_name: csat_score
+    reason: Intentional 60% survey non-response in synthetic generator v1.1.0.
+  - source_system: crm
+    entity: interactions
+    column_name: note_text
+    reason: Intentional 12% blank call/visit notes in generator v1.1.0.
+  - source_system: quality
+    entity: cases
+    column_name: severity
+    reason: Intentional 8% missing severity tag in generator v1.1.0.
+  - source_system: logistics
+    entity: deliveries
+    column_name: carrier
+    reason: Intentional 3% missing carrier code in generator v1.1.0.
+  - source_system: crm
+    entity: accounts
+    column_name: erp_customer_no
+    reason: Intentional 2% missing cross-reference resolved by name+country or quarantined.

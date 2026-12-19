@@ -4,8 +4,8 @@
  * Backend catalog still lives in backend/hub.py.
  */
 export const MODULE_HOME = {
-  aladdin: "/aladdin",
   "aladdin-v2": "/aladdin-v2",
+  "retail-ai": "/retail-ai",
 };
 
 export function moduleHomePath(moduleId) {

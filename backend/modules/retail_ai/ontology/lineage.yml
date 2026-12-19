@@ -1,0 +1,280 @@
+# Northvale Retain AI — Declarative End-to-End Lineage Graph
+# NOTE: system.access.table_lineage is restricted in workspace diggi-hak
+# (INSUFFICIENT_PERMISSIONS on schema system.access). This YAML declares the
+# authoritative pipeline lineage derived from northvale_bronze_silver_dq +
+# job northvale_e2e_bronze_to_dashboard; runtime enriches nodes with live row
+# counts, freshness timestamps, DQ statuses, duplicate flags, and quarantine counts.
+
+version: "1.0.0"
+lineage_source: declarative_yaml
+system_lineage_status: restricted_insufficient_permissions
+pipeline:
+  name: northvale_bronze_silver_dq
+  id: 9618eaa8-9519-49b6-9d2b-fb1b46b74438
+  job_run_name: northvale_e2e_bronze_to_dashboard
+catalog: harshith_r
+live_silver_schema: sliver
+
+layers:
+  - id: source
+    label: Source Systems
+    order: 1
+  - id: bronze
+    label: Bronze (Auto Loader)
+    order: 2
+  - id: dq
+    label: Bronze DQ Views
+    order: 3
+  - id: silver
+    label: Curated (sliver.*)
+    order: 4
+  - id: gold_ml
+    label: Gold ML & Models
+    order: 5
+  - id: gold_mart
+    label: Dashboard Marts
+    order: 6
+  - id: metric_view
+    label: UC Metric Views
+    order: 7
+  - id: ai_module
+    label: AI Module
+    order: 8
+  - id: persona
+    label: Persona KPIs
+    order: 9
+
+nodes:
+  # Source systems (6)
+  - { id: src_erp, label: ERP, layer: source, kind: system, description: "Customers, products, plants, price events, sales orders, lines, invoices, payments" }
+  - { id: src_crm, label: CRM, layer: source, kind: system, description: "Accounts, users, owner history, interactions, quotes" }
+  - { id: src_logistics, label: Logistics, layer: source, kind: system, description: "Shipments, promised vs actual delivery dates, carriers" }
+  - { id: src_quality, label: Quality, layer: source, kind: system, description: "Defect cases, severity, batch codes, credit notes" }
+  - { id: src_service, label: Service, layer: source, kind: system, description: "Support tickets, priorities, categories, CSAT" }
+  - { id: src_ext, label: External Market, layer: source, kind: system, description: "Country monthly construction demand index" }
+
+  # Bronze streaming tables (17 grouped concisely + individual mapping in dq_key)
+  - { id: brz_erp_customers, label: erp_customers, layer: bronze, uc_name: harshith_r.bronze.erp_customers, dq_key: erp.customers, kind: streaming_table }
+  - { id: brz_erp_products, label: erp_products, layer: bronze, uc_name: harshith_r.bronze.erp_products, dq_key: erp.products, kind: streaming_table }
+  - { id: brz_erp_plants, label: erp_plants, layer: bronze, uc_name: harshith_r.bronze.erp_plants, dq_key: erp.plants, kind: streaming_table }
+  - { id: brz_erp_price_events, label: erp_price_events, layer: bronze, uc_name: harshith_r.bronze.erp_price_events, dq_key: erp.price_events, kind: streaming_table }
+  - { id: brz_erp_orders, label: erp_sales_orders, layer: bronze, uc_name: harshith_r.bronze.erp_sales_orders, dq_key: erp.sales_orders, kind: streaming_table }
+  - { id: brz_erp_order_lines, label: erp_sales_order_lines, layer: bronze, uc_name: harshith_r.bronze.erp_sales_order_lines, dq_key: erp.sales_order_lines, kind: streaming_table }
+  - { id: brz_erp_invoices, label: erp_invoices, layer: bronze, uc_name: harshith_r.bronze.erp_invoices, dq_key: erp.invoices, kind: streaming_table }
+  - { id: brz_erp_payments, label: erp_payments, layer: bronze, uc_name: harshith_r.bronze.erp_payments, dq_key: erp.payments, kind: streaming_table }
+  - { id: brz_crm_accounts, label: crm_accounts, layer: bronze, uc_name: harshith_r.bronze.crm_accounts, dq_key: crm.accounts, kind: streaming_table }
+  - { id: brz_crm_users, label: crm_users, layer: bronze, uc_name: harshith_r.bronze.crm_users, dq_key: crm.users, kind: streaming_table }
+  - { id: brz_crm_owner_hist, label: crm_account_owner_history, layer: bronze, uc_name: harshith_r.bronze.crm_account_owner_history, dq_key: crm.account_owner_history, kind: streaming_table }
+  - { id: brz_crm_interactions, label: crm_interactions, layer: bronze, uc_name: harshith_r.bronze.crm_interactions, dq_key: crm.interactions, kind: streaming_table }
+  - { id: brz_crm_quotes, label: crm_quotes, layer: bronze, uc_name: harshith_r.bronze.crm_quotes, dq_key: crm.quotes, kind: streaming_table }
+  - { id: brz_logistics, label: logistics_deliveries, layer: bronze, uc_name: harshith_r.bronze.logistics_deliveries, dq_key: logistics.deliveries, kind: streaming_table }
+  - { id: brz_quality, label: quality_cases, layer: bronze, uc_name: harshith_r.bronze.quality_cases, dq_key: quality.cases, kind: streaming_table }
+  - { id: brz_service, label: service_tickets, layer: bronze, uc_name: harshith_r.bronze.service_tickets, dq_key: service.tickets, kind: streaming_table }
+  - { id: brz_ext_market, label: ext_market_index, layer: bronze, uc_name: harshith_r.bronze.ext_market_index, dq_key: ext.market_index, kind: streaming_table }
+
+  # Bronze DQ views (5)
+  - { id: dq_source_summary, label: dq_source_summary, layer: dq, uc_name: harshith_r.bronze.dq_source_summary, kind: materialized_view, description: "Landed vs expected row count check per source entity" }
+  - { id: dq_file_manifest, label: dq_file_manifest, layer: dq, uc_name: harshith_r.bronze.dq_file_manifest, kind: materialized_view, description: "Ingested file inventory and timestamps" }
+  - { id: dq_file_quality, label: dq_file_quality, layer: dq, uc_name: harshith_r.bronze.dq_file_quality, kind: materialized_view, description: "Empty / rescued / null-key checks per file" }
+  - { id: dq_column_profile, label: dq_column_profile, layer: dq, uc_name: harshith_r.bronze.dq_column_profile, kind: materialized_view, description: "Payload column null rate profile" }
+  - { id: dq_key_duplicates, label: dq_key_duplicates, layer: dq, uc_name: harshith_r.bronze.dq_key_duplicates, kind: materialized_view, description: "Pre-dedupe duplicate business key detection" }
+
+  # Curated Silver (sliver.*)
+  - { id: slv_dim_customer, label: dim_customer, layer: silver, uc_name: harshith_r.sliver.dim_customer, kind: materialized_view, description: "Conformed ERP + CRM customer master with current AM" }
+  - { id: slv_xref_customer, label: xref_crm_erp_customer, layer: silver, uc_name: harshith_r.sliver.xref_crm_erp_customer, kind: materialized_view, description: "Direct key or unique name+country identity match" }
+  - { id: slv_dim_plant, label: dim_plant, layer: silver, uc_name: harshith_r.sliver.dim_plant, kind: materialized_view }
+  - { id: slv_dim_product, label: dim_product, layer: silver, uc_name: harshith_r.sliver.dim_product, kind: materialized_view }
+  - { id: slv_dim_am, label: dim_account_manager, layer: silver, uc_name: harshith_r.sliver.dim_account_manager, kind: materialized_view }
+  - { id: slv_dim_owner_hist, label: dim_account_owner_history, layer: silver, uc_name: harshith_r.sliver.dim_account_owner_history, kind: materialized_view }
+  - { id: slv_fact_order, label: fact_sales_order, layer: silver, uc_name: harshith_r.sliver.fact_sales_order, kind: materialized_view }
+  - { id: slv_fact_order_line, label: fact_sales_order_line, layer: silver, uc_name: harshith_r.sliver.fact_sales_order_line, kind: materialized_view }
+  - { id: slv_fact_delivery, label: fact_delivery, layer: silver, uc_name: harshith_r.sliver.fact_delivery, kind: materialized_view }
+  - { id: slv_fact_invoice, label: fact_invoice, layer: silver, uc_name: harshith_r.sliver.fact_invoice, kind: materialized_view }
+  - { id: slv_fact_quote, label: fact_quote, layer: silver, uc_name: harshith_r.sliver.fact_quote, kind: materialized_view }
+  - { id: slv_fact_quality, label: fact_quality_case, layer: silver, uc_name: harshith_r.sliver.fact_quality_case, kind: materialized_view }
+  - { id: slv_fact_ticket, label: fact_service_ticket, layer: silver, uc_name: harshith_r.sliver.fact_service_ticket, kind: materialized_view }
+  - { id: slv_fact_crm, label: fact_crm_interaction, layer: silver, uc_name: harshith_r.sliver.fact_crm_interaction, kind: materialized_view }
+  - { id: slv_fact_price, label: fact_price_event, layer: silver, uc_name: harshith_r.sliver.fact_price_event, kind: materialized_view }
+  - { id: slv_ext_market, label: ext_market_index, layer: silver, uc_name: harshith_r.sliver.ext_market_index, kind: materialized_view }
+  - { id: slv_quarantine, label: quarantine, layer: silver, uc_name: harshith_r.sliver.quarantine, kind: materialized_view, description: "Referential integrity rejects (orphan deliveries, unmatched CRM accounts)" }
+
+  # Gold ML & Models
+  - { id: gld_features, label: ml_feature_snapshot, layer: gold_ml, uc_name: harshith_r.gold.ml_feature_snapshot, kind: managed_table, description: "45 point-in-time customer × month features (no future leakage)" }
+  - { id: gld_training, label: ml_training_set, layer: gold_ml, uc_name: harshith_r.gold.ml_training_set, kind: managed_table, description: "Time-split features + 90d churn label" }
+  - { id: mdl_xgb, label: "churn_xgb@prod", layer: gold_ml, uc_name: harshith_r.gold.churn_xgb, kind: uc_model, description: "Optuna-tuned calibrated XGBoost churn classifier" }
+  - { id: mdl_logreg, label: "churn_baseline_logreg@prod", layer: gold_ml, uc_name: harshith_r.gold.churn_baseline_logreg, kind: uc_model, description: "Class-weighted logistic regression baseline" }
+  - { id: gld_pred, label: ml_prediction, layer: gold_ml, uc_name: harshith_r.gold.ml_prediction, kind: managed_table, description: "Calibrated churn probability, band, and revenue at risk" }
+  - { id: gld_shap, label: ml_explanation, layer: gold_ml, uc_name: harshith_r.gold.ml_explanation, kind: managed_table, description: "Top-5 SHAP log-odds contributions per scored row" }
+  - { id: gld_model_metric, label: ml_model_metric, layer: gold_ml, uc_name: harshith_r.gold.ml_model_metric, kind: managed_table, description: "Held-out test evaluation metrics across 3 models" }
+
+  # Gold Dashboard Marts (9)
+  - { id: mrt_portfolio_kpi, label: mart_portfolio_kpi, layer: gold_mart, uc_name: harshith_r.gold.mart_portfolio_kpi, kind: managed_table }
+  - { id: mrt_risk_trend, label: mart_risk_trend, layer: gold_mart, uc_name: harshith_r.gold.mart_risk_trend, kind: managed_table }
+  - { id: mrt_worklist, label: mart_worklist, layer: gold_mart, uc_name: harshith_r.gold.mart_worklist, kind: managed_table }
+  - { id: mrt_driver_themes, label: mart_driver_themes, layer: gold_mart, uc_name: harshith_r.gold.mart_driver_themes, kind: managed_table }
+  - { id: mrt_model_quality, label: mart_model_quality, layer: gold_mart, uc_name: harshith_r.gold.mart_model_quality, kind: managed_table }
+  - { id: mrt_ops_signals, label: mart_ops_signals, layer: gold_mart, uc_name: harshith_r.gold.mart_ops_signals, kind: managed_table }
+  - { id: mrt_case_drivers, label: mart_case_drivers, layer: gold_mart, uc_name: harshith_r.gold.mart_case_drivers, kind: managed_table }
+  - { id: mrt_case_profile, label: mart_case_profile, layer: gold_mart, uc_name: harshith_r.gold.mart_case_profile, kind: managed_table }
+  - { id: mrt_dq_health, label: mart_dq_health, layer: gold_mart, uc_name: harshith_r.gold.mart_dq_health, kind: managed_table }
+
+  # UC Metric Views (4)
+  - { id: mv_churn_risk, label: northvale_churn_risk, layer: metric_view, uc_name: harshith_r.gold.northvale_churn_risk, kind: metric_view, description: "Governed churn exposure measures across region, band, tier, theme" }
+  - { id: mv_ops_delivery, label: northvale_ops_delivery, layer: metric_view, uc_name: harshith_r.gold.northvale_ops_delivery, kind: metric_view, description: "Governed late-delivery rate and avg days late by plant & month" }
+  - { id: mv_ops_quality, label: northvale_ops_quality, layer: metric_view, uc_name: harshith_r.gold.northvale_ops_quality, kind: metric_view, description: "Governed quality cases, severity, and credit note EUR" }
+  - { id: mv_ops_commercial, label: northvale_ops_commercial, layer: metric_view, uc_name: harshith_r.gold.northvale_ops_commercial, kind: metric_view, description: "Governed quote volume, win rate, and division value" }
+
+  # AI Module (3)
+  - { id: ai_evidence, label: case_evidence, layer: ai_module, uc_name: harshith_r.ai_module.case_evidence, kind: managed_table, description: "Numbered E1..En evidence items per High/Medium customer" }
+  - { id: ai_recommendation, label: case_recommendation, layer: ai_module, uc_name: harshith_r.ai_module.case_recommendation, kind: managed_table, description: "Grounded LLM retention actions (top 50 customers)" }
+  - { id: ai_review, label: case_review, layer: ai_module, uc_name: harshith_r.ai_module.case_review, kind: delta_append, description: "Human approve/edit/reject decisions audit table" }
+
+  # Persona KPI surfaces (4)
+  - { id: per_cco, label: "Chief Commercial Officer", layer: persona, kind: persona, description: "Command center, Segments, AI Ops, Governance, Data & Lineage" }
+  - { id: per_kam, label: "Key Account Manager", layer: persona, kind: persona, description: "Worklist (AM-scoped), Customer 360, Segments, Playbooks" }
+  - { id: per_lead, label: "Retention Lead", layer: persona, kind: persona, description: "Review queue, Worklist, Customer 360, Playbooks, Governance, Data & Lineage" }
+  - { id: per_ds, label: "Model Owner / DS", layer: persona, kind: persona, description: "Model lab, Data & Lineage, AI Ops, Governance, Segments" }
+
+edges:
+  # Source -> Bronze
+  - [src_erp, brz_erp_customers]
+  - [src_erp, brz_erp_products]
+  - [src_erp, brz_erp_plants]
+  - [src_erp, brz_erp_price_events]
+  - [src_erp, brz_erp_orders]
+  - [src_erp, brz_erp_order_lines]
+  - [src_erp, brz_erp_invoices]
+  - [src_erp, brz_erp_payments]
+  - [src_crm, brz_crm_accounts]
+  - [src_crm, brz_crm_users]
+  - [src_crm, brz_crm_owner_hist]
+  - [src_crm, brz_crm_interactions]
+  - [src_crm, brz_crm_quotes]
+  - [src_logistics, brz_logistics]
+  - [src_quality, brz_quality]
+  - [src_service, brz_service]
+  - [src_ext, brz_ext_market]
+
+  # Bronze -> DQ views (representative fan-in)
+  - [brz_erp_orders, dq_source_summary]
+  - [brz_logistics, dq_source_summary]
+  - [brz_crm_accounts, dq_source_summary]
+  - [brz_quality, dq_source_summary]
+  - [brz_service, dq_source_summary]
+  - [brz_erp_orders, dq_key_duplicates]
+  - [brz_logistics, dq_key_duplicates]
+  - [brz_erp_orders, dq_file_manifest]
+  - [brz_erp_orders, dq_file_quality]
+  - [brz_service, dq_column_profile]
+  - [brz_crm_interactions, dq_column_profile]
+  - [brz_quality, dq_column_profile]
+  - [brz_erp_customers, dq_column_profile]
+
+  # Bronze -> Silver (sliver.*)
+  - [brz_erp_customers, slv_xref_customer]
+  - [brz_crm_accounts, slv_xref_customer]
+  - [brz_erp_customers, slv_dim_customer]
+  - [brz_crm_accounts, slv_dim_customer]
+  - [slv_xref_customer, slv_dim_customer]
+  - [slv_dim_owner_hist, slv_dim_customer]
+  - [brz_erp_plants, slv_dim_plant]
+  - [brz_erp_products, slv_dim_product]
+  - [brz_crm_users, slv_dim_am]
+  - [brz_crm_owner_hist, slv_dim_owner_hist]
+  - [brz_erp_orders, slv_fact_order]
+  - [brz_erp_order_lines, slv_fact_order_line]
+  - [brz_logistics, slv_fact_delivery]
+  - [brz_erp_invoices, slv_fact_invoice]
+  - [brz_erp_payments, slv_fact_invoice]
+  - [brz_crm_quotes, slv_fact_quote]
+  - [brz_quality, slv_fact_quality]
+  - [brz_service, slv_fact_ticket]
+  - [brz_crm_interactions, slv_fact_crm]
+  - [brz_erp_price_events, slv_fact_price]
+  - [brz_ext_market, slv_ext_market]
+  - [brz_logistics, slv_quarantine]
+  - [brz_crm_accounts, slv_quarantine]
+  - [brz_erp_orders, slv_quarantine]
+
+  # Silver -> Gold ML
+  - [slv_dim_customer, gld_features]
+  - [slv_dim_owner_hist, gld_features]
+  - [slv_dim_product, gld_features]
+  - [slv_dim_plant, gld_features]
+  - [slv_fact_order, gld_features]
+  - [slv_fact_order_line, gld_features]
+  - [slv_fact_delivery, gld_features]
+  - [slv_fact_invoice, gld_features]
+  - [slv_fact_quote, gld_features]
+  - [slv_fact_quality, gld_features]
+  - [slv_fact_ticket, gld_features]
+  - [slv_fact_crm, gld_features]
+  - [slv_fact_price, gld_features]
+  - [slv_ext_market, gld_features]
+  - [gld_features, gld_training]
+  - [gld_training, mdl_xgb]
+  - [gld_training, mdl_logreg]
+  - [mdl_xgb, gld_pred]
+  - [mdl_xgb, gld_shap]
+  - [mdl_xgb, gld_model_metric]
+  - [mdl_logreg, gld_model_metric]
+
+  # Gold ML & Silver -> Dashboard Marts
+  - [gld_pred, mrt_portfolio_kpi]
+  - [gld_pred, mrt_risk_trend]
+  - [gld_pred, mrt_worklist]
+  - [gld_shap, mrt_worklist]
+  - [slv_dim_customer, mrt_worklist]
+  - [slv_dim_am, mrt_worklist]
+  - [slv_dim_plant, mrt_worklist]
+  - [slv_fact_invoice, mrt_worklist]
+  - [slv_fact_quote, mrt_worklist]
+  - [gld_shap, mrt_driver_themes]
+  - [gld_model_metric, mrt_model_quality]
+  - [slv_fact_delivery, mrt_ops_signals]
+  - [slv_fact_quality, mrt_ops_signals]
+  - [gld_shap, mrt_case_drivers]
+  - [mrt_worklist, mrt_case_profile]
+  - [dq_source_summary, mrt_dq_health]
+  - [slv_quarantine, mrt_dq_health]
+
+  # Silver / Gold -> UC Metric Views
+  - [gld_pred, mv_churn_risk]
+  - [slv_fact_delivery, mv_ops_delivery]
+  - [slv_fact_quality, mv_ops_quality]
+  - [slv_fact_quote, mv_ops_commercial]
+
+  # Gold + Silver -> AI Module
+  - [mrt_case_drivers, ai_evidence]
+  - [slv_fact_delivery, ai_evidence]
+  - [slv_fact_quality, ai_evidence]
+  - [slv_fact_crm, ai_evidence]
+  - [mrt_worklist, ai_recommendation]
+  - [ai_evidence, ai_recommendation]
+  - [ai_recommendation, ai_review]
+
+  # Marts / Metric Views / AI -> Personas
+  - [mrt_portfolio_kpi, per_cco]
+  - [mrt_risk_trend, per_cco]
+  - [mrt_driver_themes, per_cco]
+  - [mv_churn_risk, per_cco]
+  - [mrt_dq_health, per_cco]
+  - [ai_review, per_cco]
+  - [mrt_worklist, per_kam]
+  - [mrt_case_profile, per_kam]
+  - [mrt_case_drivers, per_kam]
+  - [ai_evidence, per_kam]
+  - [mv_ops_commercial, per_kam]
+  - [ai_recommendation, per_lead]
+  - [ai_evidence, per_lead]
+  - [ai_review, per_lead]
+  - [mrt_worklist, per_lead]
+  - [mrt_dq_health, per_lead]
+  - [mrt_model_quality, per_ds]
+  - [gld_pred, per_ds]
+  - [mv_ops_delivery, per_ds]
+  - [mv_ops_quality, per_ds]
+  - [mrt_dq_health, per_ds]
+  - [dq_column_profile, per_ds]
+  - [dq_key_duplicates, per_ds]
+  - [slv_quarantine, per_ds]

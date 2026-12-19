@@ -1,0 +1,87 @@
+# Persona Config — Chief Commercial Officer (CCO)
+id: exec
+name: Chief Commercial Officer
+short_name: CCO
+tagline: Owns the revenue outcome
+accent_color: "#7a5fb0"
+home_page: command
+nav_pages: [assistant, command, segments, agentops, review, audit, data]
+
+mission: Protect revenue and margin from silent customer loss, and decide how much retention effort the company funds.
+
+responsibilities:
+  - Set the retention target and budget for the year
+  - Review portfolio risk weekly across regions, tiers, and customer types
+  - Spot systemic operational causes early (one plant or batch hitting many accounts)
+  - Sign off policy: alert threshold appetite, playbook rules, and AI autonomy limits
+  - Co-sign escalated actions on top-5 strategic accounts
+
+decisions:
+  - Where to allocate retention budget across segments and regions
+  - Whether to adjust alert threshold policy with the Model Owner
+  - Whether to escalate a systemic cause (e.g. P-NL01 or DELAMINATION) to Operations
+
+data_access:
+  reads:
+    - harshith_r.gold.mart_portfolio_kpi
+    - harshith_r.gold.northvale_churn_risk
+    - harshith_r.gold.mart_risk_trend
+    - harshith_r.gold.mart_driver_themes
+    - harshith_r.gold.mart_worklist
+    - harshith_r.ai_module.case_recommendation
+    - harshith_r.ai_module.case_review
+    - harshith_r.gold.mart_dq_health
+  writes: []
+  enrichment: Policy and targets — threshold appetite, segment priority, approved rules.
+
+kpis:
+  - id: revenue_at_risk_m_eur
+    label: Revenue at risk
+    query: portfolio_kpi
+    field: expected_revenue_at_risk_m_eur
+    unit: eur_m
+    baseline: "Scored portfolio"
+    description: Expected annual revenue at risk (probability × annual revenue).
+  - id: high_risk_customers
+    label: High-risk accounts
+    query: portfolio_kpi
+    field: high_risk_customers
+    unit: count
+    baseline: "of customers scored"
+    description: Accounts in the High risk band at the active threshold.
+  - id: high_risk_annual_revenue_m_eur
+    label: High-band revenue
+    query: portfolio_kpi
+    field: high_risk_annual_revenue_m_eur
+    unit: eur_m
+    baseline: "Annualized"
+    description: Total annual revenue held by High-band accounts.
+  - id: pending_reviews
+    label: Awaiting review
+    query: case_recommendations_all
+    unit: count
+    baseline: "Top-50 queue"
+    description: Grounded AI proposals awaiting human decision.
+
+page_queries:
+  command:
+    - portfolio_kpi
+    - churn_risk_by_region
+    - churn_risk_by_tier
+    - risk_trend
+    - driver_themes
+    - worklist_top
+    - model_quality
+    - case_recommendations_all
+    - case_reviews_all
+    - dq_health
+
+assistant_prompts:
+  - label: Regional exposure
+    text: Which region carries the most revenue at risk right now, and how does DACH compare to CEE?
+  - label: Top strategic accounts
+    text: Which 5 High-risk accounts should we protect first by expected revenue at risk?
+  - label: Systemic plant risk
+    text: Is the P-NL01 late-delivery spike driving churn across multiple Benelux and DACH accounts?
+  - label: Portfolio & governance
+    text: How much expected margin is awaiting Retention Lead approval, and how reliable is XGBoost?

@@ -1,8 +1,11 @@
-# Diggi Hub as a Databricks App (Diggibyte workspace).
+# Diggi Hub as a Databricks App.
+# Workspace host + CLI profile: backend/config/workspace.yml (DIGGI_WORKSPACE=dev|hak).
 # Build the frontend first: `npm run build` in frontend/.
-#   $env:DATABRICKS_CONFIG_PROFILE = "diggibyte"
-#   databricks bundle validate --strict -t D
+#   $env:DATABRICKS_CONFIG_PROFILE = "diggi-dev"   # or diggi-hak
+#   databricks bundle validate --strict -t D       # Diggi Dev
 #   databricks bundle deploy -t D
+#   databricks bundle validate --strict -t H       # Diggi Hak
+#   databricks bundle deploy -t H
 #
 # Lakebase project: projects/ds-hub (this bundle attaches; it does not declare postgres_projects).
 bundle:
@@ -63,11 +66,6 @@ resources:
           sql_warehouse:
             id: ${var.sql_warehouse_id}
             permission: CAN_USE
-        - name: postgres
-          postgres:
-            branch: ${var.lakebase_branch}
-            database: ${var.lakebase_database}
-            permission: CAN_CONNECT_AND_CREATE
         - name: experiment
           experiment:
             permission: CAN_EDIT
@@ -79,7 +77,7 @@ targets:
     default: true
     workspace:
       host: https://adb-7488500312027058.18.azuredatabricks.net
-      profile: diggibyte
+      profile: diggi-dev
       root_path: /Workspace/Users/${workspace.current_user.userName}/${bundle.name}/${bundle.target}
     variables:
       sql_warehouse_id: "27b2809b37f4062e" # Geni-Demo
@@ -90,6 +88,21 @@ targets:
     resources:
       apps:
         ds_hub:
+          # Lakebase only on Diggi Dev (not available on Diggibyte Hak).
+          resources:
+            - name: sql-warehouse
+              sql_warehouse:
+                id: ${var.sql_warehouse_id}
+                permission: CAN_USE
+            - name: postgres
+              postgres:
+                branch: ${var.lakebase_branch}
+                database: ${var.lakebase_database}
+                permission: CAN_CONNECT_AND_CREATE
+            - name: experiment
+              experiment:
+                permission: CAN_EDIT
+                experiment_id: ${var.mlflow_experiment_id}
           config:
             env:
               - name: PYTHONPATH
@@ -105,7 +118,58 @@ targets:
               - name: HUB_DB_SCHEMA
                 value: ds_hub
               - name: MODEL_FACTORY_ENVIRONMENT
-                value: diggibyte
+                value: dev
+              - name: DIGGI_WORKSPACE
+                value: dev
+              - name: AGENT_DB_SCHEMA
+                value: ds_agent
+              - name: MLFLOW_EXPERIMENT_NAME
+                value: Diggi Hub
+              - name: MLFLOW_EXPERIMENT_ID
+                value: ${var.mlflow_experiment_id}
+
+  H:
+    mode: development
+    workspace:
+      host: https://diggibyte.databricks.com
+      profile: diggi-hak
+      root_path: /Workspace/Users/${workspace.current_user.userName}/${bundle.name}/${bundle.target}
+    variables:
+      # Retail AI warehouse on Diggi Hak (Serverless Starter Warehouse).
+      sql_warehouse_id: "8791c66e2d5aed2e"
+      user_sql_warehouse_id: "8791c66e2d5aed2e"
+      # No Lakebase on Hak. Control-plane DB for demos is local .pgsql via start-dev.ps1.
+      lakebase_branch: projects/ds-hub/branches/production
+      lakebase_database: projects/ds-hub/branches/production/databases/databricks-postgres
+      mlflow_experiment_id: "3902531701038011" # /Shared/Diggi Hub on diggibyte
+    resources:
+      apps:
+        ds_hub:
+          name: retail-ai
+          # Warehouse + experiment only (no postgres / Lakebase on Hak).
+          resources:
+            - name: sql-warehouse
+              sql_warehouse:
+                id: ${var.sql_warehouse_id}
+                permission: CAN_USE
+            - name: experiment
+              experiment:
+                permission: CAN_EDIT
+                experiment_id: ${var.mlflow_experiment_id}
+          config:
+            env:
+              - name: PYTHONPATH
+                value: .:packages/platform-databricks/src:packages/platform-database/src:packages/platform-models/src
+              - name: DATABRICKS_WAREHOUSE_ID
+                value: ${var.sql_warehouse_id}
+              - name: DATABRICKS_USER_WAREHOUSE_ID
+                value: ${var.user_sql_warehouse_id}
+              - name: HUB_DB_SCHEMA
+                value: ds_hub
+              - name: MODEL_FACTORY_ENVIRONMENT
+                value: hak
+              - name: DIGGI_WORKSPACE
+                value: hak
               - name: AGENT_DB_SCHEMA
                 value: ds_agent
               - name: MLFLOW_EXPERIMENT_NAME

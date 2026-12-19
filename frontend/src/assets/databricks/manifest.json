@@ -1,0 +1,82 @@
+[
+  {
+    "file": "databricks.svg",
+    "original": "Databricks-Logo-Icon.svg",
+    "source_url": "https://www.databricks.com/sites/default/files/2026-05/Databricks-Logo-Icon.svg",
+    "mirror": "https://github.com/oieduardorabelo/databricks-architecture-icons/blob/main/icons/sources/Databricks-Logo-Icon.svg",
+    "git_blob_sha": "281f5017e50896976f17815e0f80159633e975df",
+    "note": "Official-site artwork"
+  },
+  {
+    "file": "genie-agent.svg",
+    "original": "icon-genie.svg",
+    "source_url": "https://www.databricks.com/sites/default/files/2026-05/icon-genie.svg",
+    "mirror": "https://github.com/oieduardorabelo/databricks-architecture-icons/blob/main/icons/sources/icon-genie.svg",
+    "git_blob_sha": "c4d14c724471d8699875402c97bbcb47f725f317",
+    "note": "Genie product mark, not confirmed as exact Genie Agents sidebar icon"
+  },
+  {
+    "file": "unity-catalog.svg",
+    "original": "icon-unity-catalog.svg",
+    "source_url": "https://www.databricks.com/sites/default/files/2026-01/icon-unity-catalog.svg",
+    "mirror": "https://github.com/oieduardorabelo/databricks-architecture-icons/blob/main/icons/sources/icon-unity-catalog.svg",
+    "git_blob_sha": "86c6c59a0f8c055ba78530bbcaa3429964ab4587",
+    "note": "Official-site artwork"
+  },
+  {
+    "file": "compute.svg",
+    "original": "clusterIcon.svg",
+    "source_url": "https://www.databricks.com/sites/default/files/2025-05/clusterIcon.svg",
+    "mirror": "https://github.com/oieduardorabelo/databricks-architecture-icons/blob/main/icons/sources/clusterIcon.svg",
+    "git_blob_sha": "7d7649b3c90754983555e1bbf956831e0099133e",
+    "note": "Cluster icon used to represent compute"
+  },
+  {
+    "file": "dashboard.svg",
+    "original": "dashboardIcon.svg",
+    "source_url": "https://www.databricks.com/sites/default/files/2025-01/dashboardIcon.svg",
+    "mirror": "https://github.com/oieduardorabelo/databricks-architecture-icons/blob/main/icons/sources/dashboardIcon.svg",
+    "git_blob_sha": "0c9a395ad66d4f49ab77593e9fac9345f07a9822",
+    "note": "Official-site artwork"
+  },
+  {
+    "file": "ai-search.svg",
+    "original": "SearchDataIcon.svg",
+    "source_url": "https://www.databricks.com/sites/default/files/2024-11/SearchDataIcon.svg",
+    "mirror": "https://github.com/oieduardorabelo/databricks-architecture-icons/blob/main/icons/sources/SearchDataIcon.svg",
+    "git_blob_sha": "a8aa619c1367cea18f5a6b1d41cfd4b6313fd438",
+    "note": "Search-data icon mapped to AI Search by community library"
+  },
+  {
+    "file": "pipelines.svg",
+    "original": "pipelineicon.svg",
+    "source_url": "https://www.databricks.com/sites/default/files/2025-05/pipelineicon.svg",
+    "mirror": "https://github.com/oieduardorabelo/databricks-architecture-icons/blob/main/icons/sources/pipelineicon.svg",
+    "git_blob_sha": "26bdeb6b43e8305c603dd52c90a59b5c5c1ee6c6",
+    "note": "Official-site artwork"
+  },
+  {
+    "file": "jobs.svg",
+    "original": "WorkflowsIcon.svg",
+    "source_url": "https://www.databricks.com/sites/default/files/2025-02/WorkflowsIcon.svg",
+    "mirror": "https://github.com/oieduardorabelo/databricks-architecture-icons/blob/main/icons/sources/WorkflowsIcon.svg",
+    "git_blob_sha": "2fc5b6a28eedee6e370b333bb11c7d23444fcbe7",
+    "note": "Workflows icon mapped to jobs"
+  },
+  {
+    "file": "notebook.svg",
+    "original": "notebookIcon.svg",
+    "source_url": "https://www.databricks.com/sites/default/files/2026-03/notebookIcon.svg",
+    "mirror": "https://github.com/oieduardorabelo/databricks-architecture-icons/blob/main/icons/sources/notebookIcon.svg",
+    "git_blob_sha": "eba013ebe1cc9b227230a2477d982bb695f9649b",
+    "note": "Notebook used for requested Workbook"
+  },
+  {
+    "file": "table.svg",
+    "original": "icon-orange-Delta-Table.svg",
+    "source_url": "https://www.databricks.com/sites/default/files/2023-02/icon-orange-Delta-Table.svg",
+    "mirror": "https://github.com/oieduardorabelo/databricks-architecture-icons/blob/main/icons/sources/icon-orange-Delta-Table.svg",
+    "git_blob_sha": "40b98821863c468797a4b8733fe15cd8ea46798d",
+    "note": "Delta Table artwork used for tables"
+  }
+]

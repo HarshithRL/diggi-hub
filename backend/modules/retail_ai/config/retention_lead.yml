@@ -1,0 +1,78 @@
+# Persona Config — Retention Lead (Reviewer)
+id: lead
+name: Retention Lead
+short_name: Retention Lead
+tagline: Owns the quality of every action
+accent_color: "#2e8b57"
+home_page: review
+nav_pages: [assistant, review, worklist, c360, segments, agentops, playbooks, audit, data]
+
+mission: Ensure only grounded, sensible, playbook-compliant retention actions leave the building, and learn from every decision.
+
+responsibilities:
+  - Clear the review queue daily: approve, edit, or reject with a reason
+  - Audit grounding citations ([E1..En]) and check that claims match evidence
+  - Escalate top-5 strategic accounts and low-evidence cases for senior co-sign
+  - Govern the closed playbook menu with Sales, Supply Chain, Quality, Pricing, and Finance
+  - Feed rejection patterns back to Strategy and the Model Owner
+
+decisions:
+  - Approve, edit, or reject each AI-generated recommendation
+  - Escalate strategic or contract-dispute cases
+  - Govern playbook rule enablement and review policies
+
+data_access:
+  reads:
+    - harshith_r.ai_module.case_recommendation
+    - harshith_r.ai_module.case_evidence
+    - harshith_r.gold.mart_worklist
+    - harshith_r.gold.mart_case_profile
+    - harshith_r.gold.mart_case_drivers
+    - harshith_r.gold.mart_dq_health
+  writes:
+    - harshith_r.ai_module.case_review
+  enrichment: Human judgment — approve/edit/reject decisions and reasons powering quality loops.
+
+kpis:
+  - id: pending_proposals
+    label: Pending review
+    query: case_recommendations_all
+    unit: count
+    baseline: "Top-50 queue"
+  - id: approved_proposals
+    label: Approved
+    query: case_reviews_all
+    unit: count
+    baseline: "Logged decisions"
+  - id: rejected_proposals
+    label: Rejected
+    query: case_reviews_all
+    unit: count
+    baseline: "With reason"
+  - id: evidence_items
+    label: Evidence items
+    query: case_evidence_counts
+    unit: count
+    baseline: "Verified E1..En"
+
+page_queries:
+  review:
+    - case_recommendations_all
+    - case_reviews_all
+    - case_evidence_counts
+  playbooks:
+    - case_recommendations_all
+    - driver_themes
+  audit:
+    - case_reviews_all
+    - case_recommendations_all
+
+assistant_prompts:
+  - label: Review queue triage
+    text: Summarise the 50 pending AI recommendations by playbook action and revenue at risk.
+  - label: Senior escalations
+    text: Which High-risk proposals require senior co-sign escalation before outreach?
+  - label: Grounding audit
+    text: Which recommendations have the strongest cited evidence pack (E1–En) and fewest gaps?
+  - label: Playbook mix
+    text: How many live recommendations map to schedule_am_call versus delivery or payment recovery?

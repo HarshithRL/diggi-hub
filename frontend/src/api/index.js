@@ -3,7 +3,9 @@ import * as hub from "./hub.js";
 import * as profile from "./profile.js";
 import * as aladdin from "./aladdin.js";
 import * as aladdinV2 from "./aladdin-v2.js";
+import * as retailAi from "./retail-ai.js";
 import * as admin from "./admin.js";
+import { connectorsApi } from "../connectors/api.js";
 
 const BY_MODULE = {
   [aladdin.MODULE_ID]: aladdin,
@@ -31,8 +33,10 @@ export const api = {
     streamModuleChat(moduleId, payload, handlers, signal),
   aladdin,
   aladdinV2,
+  retailAi,
   admin,
+  connectors: connectorsApi,
 };
 
 export { getLastRequestId };
-export { hub, profile, aladdin, aladdinV2, admin };
+export { hub, profile, aladdin, aladdinV2, retailAi, admin, connectorsApi as connectors };

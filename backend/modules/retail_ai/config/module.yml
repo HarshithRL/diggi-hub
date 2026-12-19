@@ -1,0 +1,60 @@
+# Retail AI (Northvale Retain AI) — Central Module Configuration
+# Single source of truth for Databricks catalog, schemas, warehouse, cache,
+# review persistence, pipeline metadata, and persona config files.
+
+module_id: retail-ai
+title: Retail AI
+subtitle: Northvale Retain AI · Customer retention
+catalog: harshith_r
+
+# Live schema mapping (curated layer is deployed under `sliver` in harshith_r)
+schemas:
+  bronze: bronze
+  silver: sliver
+  gold: gold
+  ai_module: ai_module
+
+# Warehouse override order: RETAIL_AI_WAREHOUSE_ID -> DATABRICKS_WAREHOUSE_ID -> default below
+databricks:
+  profile: diggi-hak
+  warehouse_id: 8791c66e2d5aed2e
+  warehouse_name: Serverless Starter Warehouse
+  statement_timeout_s: 35
+  max_rows: 2000
+
+pipeline:
+  name: northvale_bronze_silver_dq
+  id: 9618eaa8-9519-49b6-9d2b-fb1b46b74438
+  job_run_name: northvale_e2e_bronze_to_dashboard
+  models:
+    production: harshith_r.gold.churn_xgb@prod
+    baseline: harshith_r.gold.churn_baseline_logreg@prod
+
+review_store:
+  mode: databricks_delta
+  table: harshith_r.ai_module.case_review
+  auto_create: true
+
+cache:
+  default_soft_ttl_s: 120
+  default_hard_ttl_s: 600
+  max_entries: 256
+  max_workers: 4
+
+defaults:
+  margin_pct: 0.28
+  horizon_days: 90
+  high_share: 0.15
+  medium_share: 0.25
+  synthetic_notice: true
+  synthetic_label: "Live data from Databricks (harshith_r)"
+
+personas:
+  - key: exec
+    file: chief_commercial_officer.yml
+  - key: kam
+    file: key_account_manager.yml
+  - key: lead
+    file: retention_lead.yml
+  - key: ds
+    file: model_owner.yml

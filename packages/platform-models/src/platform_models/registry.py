@@ -84,7 +84,12 @@ class EnvironmentProfile(BaseModel):
     """Workspace URL for this environment. When set, the factory refuses to
     start if DATABRICKS_HOST points at a different workspace."""
 
-    @field_validator("host")
+    gateway_host: str | None = None
+    """Optional AI Gateway / MLflow host when it differs from ``host`` (e.g.
+    custom workspace domain for CLI auth vs ``dbc-*.cloud.databricks.com``
+    for ``/ai-gateway/mlflow/v1``). Used by ``ModelFactory.base_url``."""
+
+    @field_validator("host", "gateway_host")
     @classmethod
     def _normalise_host(cls, v: str | None) -> str | None:
         return _normalise_host(v)
@@ -130,7 +135,7 @@ class ModelSpec(BaseModel):
 
     kind: ModelKind
     api: WireApi
-    family: Literal["anthropic", "openai", "meta", "google", "databricks", "other"]
+    family: Literal["anthropic", "openai", "meta", "google", "databricks", "qwen", "other"]
 
     service_name: str | None = None
     """Explicit service name for models that don't follow the template. Must
@@ -159,6 +164,11 @@ class ModelSpec(BaseModel):
     selection cannot reason about the model."""
 
     description: str = ""
+    name: str | None = None
+    publisher: str | None = None
+    release_date: str | None = None
+    endpoint_name: str | None = None
+    is_active: bool = True
     local_only: bool = False
     local_base_url: str | None = None
     local_model: str | None = None
@@ -269,9 +279,21 @@ class Registry(BaseModel):
                 f"environment {self.environment!r} is not defined; "
                 f"choose one of {sorted(self.environments)} (set {ENVIRONMENT_VAR})"
             )
-        catalogs = [p.catalog for p in self.environments.values()]
-        if len(set(catalogs)) != len(catalogs):
-            problems.append("two environments share a catalog; each must have its own")
+        # Same UC catalog (e.g. system.ai.*) is allowed across workspaces when
+        # each environment has a distinct host. Same catalog + same/missing host
+        # still fails so env labels cannot silently collide.
+        by_catalog: dict[str, list[tuple[str, str | None]]] = {}
+        for name, profile in self.environments.items():
+            by_catalog.setdefault(profile.catalog, []).append((name, profile.host))
+        for catalog, entries in by_catalog.items():
+            if len(entries) < 2:
+                continue
+            hosts = [host for _, host in entries]
+            if any(host is None for host in hosts) or len(set(hosts)) != len(hosts):
+                problems.append(
+                    f"two environments share catalog {catalog!r} without distinct "
+                    "hosts; each must have its own catalog, or distinct hosts"
+                )
         for alias, target in self.aliases.items():
             if not _ALIAS_RE.match(alias):
                 problems.append(f"alias {alias!r} must be lowercase [a-z0-9_-]")

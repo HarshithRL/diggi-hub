@@ -35,7 +35,7 @@ export default function TopBar({
         <div className="topbar-lockup">
           {leading}
           <Link to={homeTo} className="brand" aria-label="Diggi Hub home">
-            <img src={brandLogo} alt="Diggibyte, creating value with data" className="brand-logo" width="229" height="48" />
+            <img src={brandLogo} alt="Diggibyte, creating value with data" className="brand-logo" width="162" height="34" />
           </Link>
           <span className="brand-divider" aria-hidden="true" />
           {crumbs?.length ? (
@@ -81,7 +81,7 @@ export default function TopBar({
               title={user.email ? `${user.name}, ${user.email}` : user.name}
               aria-label="Your profile"
             >
-              <UserAvatar user={user} size={44} className="avatar" />
+              <UserAvatar user={user} size={36} className="avatar" />
               <span className="user-meta">
                 <strong>{user.name}</strong>
                 <small>{user.email || user.workspace}</small>
@@ -89,7 +89,7 @@ export default function TopBar({
             </Link>
           ) : user ? (
             <div className="user-chip" title={user.email ? `${user.name}, ${user.email}` : user.name}>
-              <UserAvatar user={user} size={44} className="avatar" />
+              <UserAvatar user={user} size={36} className="avatar" />
               <span className="user-meta">
                 <strong>{user.name}</strong>
                 <small>{user.email || user.workspace}</small>

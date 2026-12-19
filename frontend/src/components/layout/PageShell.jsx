@@ -21,13 +21,16 @@ export default function PageShell({
   children,
   isChat = false,
   isDashboard = false,
+  hideRail = false,
+  railSlot = null,
+  onSearchClick = null,
 }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { user } = useUser();
   const [railOpen, setRailOpen] = useState(false);
 
-  const chatActive = pathname.startsWith(chatPath);
+  const chatActive = chatPath ? pathname.startsWith(chatPath) : false;
   const hubAccess = seesHub(user);
   const homeTo = hubAccess ? "/" : basePath;
   const chatTo = chatActive ? pathname : chatPath;
@@ -39,12 +42,19 @@ export default function PageShell({
     function onKey(event) {
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k") return;
       event.preventDefault();
-      navigate(chatPath);
+      if (onSearchClick) onSearchClick();
+      else if (chatPath) navigate(chatPath);
       setRailOpen(false);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [navigate, chatPath]);
+  }, [navigate, chatPath, onSearchClick]);
+
+  function handleSearch() {
+    if (onSearchClick) onSearchClick();
+    else if (chatPath) navigate(chatPath);
+    closeRail();
+  }
 
   function closeRail() {
     setRailOpen(false);
@@ -90,8 +100,9 @@ export default function PageShell({
         }
       />
 
-      <div className="module-shell-grid">
-        <aside className="module-rail" aria-label={`${title} navigation`}>
+      <div className={"module-shell-grid" + (hideRail ? " is-rail-hidden" : "")}>
+        {hideRail ? null : (
+          <aside className="module-rail" aria-label={`${title} navigation`}>
           {hubAccess ? (
             <Link
               to="/"
@@ -105,9 +116,11 @@ export default function PageShell({
             <div className="module-rail-module">{moduleCard}</div>
           )}
 
-          <button type="button" className="module-rail-search" onClick={() => { navigate(chatPath); closeRail(); }}>
+          {railSlot ? <div className="module-rail-slot">{railSlot}</div> : null}
+
+          <button type="button" className="module-rail-search" onClick={handleSearch}>
             <Search size={16} strokeWidth={1.75} aria-hidden="true" />
-            <span>Search</span>
+            <span>{onSearchClick ? "Ask assistant" : "Search"}</span>
             <kbd>⌘K</kbd>
           </button>
 
@@ -128,7 +141,12 @@ export default function PageShell({
                       <span className="module-rail-icon">
                         <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
                       </span>
-                      <span>{item.label}</span>
+                      <span className="module-rail-label">{item.label}</span>
+                      {item.badge > 0 ? (
+                        <span className="module-rail-badge" aria-label={`${item.badge} pending`}>
+                          {item.badge}
+                        </span>
+                      ) : null}
                     </NavLink>
                   </li>
                 );
@@ -147,6 +165,7 @@ export default function PageShell({
             </nav>
           ) : null}
         </aside>
+        )}
 
         <div className={"module-main" + (isChat ? " is-chat" : "") + (isDashboard ? " is-dashboard" : "")}>
           {children}

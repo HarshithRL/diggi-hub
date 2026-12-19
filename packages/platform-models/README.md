@@ -99,7 +99,7 @@ The catalog and the `gw_<env>` token are defined together per environment in `mo
 - **Unknown environment.** A value like `MODEL_FACTORY_ENVIRONMENT=production` fails at startup and lists the valid choices.
 - **Missing environment on a Databricks App.** `DATABRICKS_HOST` is always set in Apps. If `MODEL_FACTORY_ENVIRONMENT` is also unset, startup fails instead of silently selecting `dev` (which would then reject the acceptance or prod workspace).
 - **Wrong workspace.** Each environment has a `host`. The factory refuses to start when `DATABRICKS_HOST` points at a different workspace. This catches a prod deployment still carrying dev settings, and the reverse.
-- **Shared catalogs.** Two environments can't share a catalog.
+- **Shared catalogs.** Two environments can share a catalog only when each has a distinct workspace `host` (e.g. Diggi Dev vs Hak both using `system.ai.*`). Same catalog with the same or missing host is rejected.
 - **Hard-coded names.** A model whose name doesn't follow the template can set `service_name`, but it must contain `{catalog}` (and may contain `{env}`), so it still moves with the environment.
 
 `ModelFactory.from_env(environment="acc")` overrides the variable, which is useful in tests and one-off scripts. `MODEL_FACTORY_REGISTRY` still swaps the whole file if a model set genuinely differs per environment.

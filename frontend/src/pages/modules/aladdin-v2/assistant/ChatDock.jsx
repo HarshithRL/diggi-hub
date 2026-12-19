@@ -69,6 +69,12 @@ function ChatDockView() {
   // Bumped by New chat, a send or a newer load, so a slow load can't overwrite what came after it.
   const loadSeq = useRef(0);
 
+  const hideDock =
+    location.pathname === "/aladdin-v2/assistant" ||
+    location.pathname.startsWith("/aladdin-v2/assistant/") ||
+    location.pathname === "/aladdin-v2/projects" ||
+    location.pathname.startsWith("/aladdin-v2/projects/");
+
   useEffect(() => {
     modeRef.current = ui.mode;
     writeUi(ui);
@@ -77,13 +83,13 @@ function ChatDockView() {
 
   // Esc folds the open panel into the slim bar.
   useEffect(() => {
-    if (ui.mode !== "open") return undefined;
+    if (ui.mode !== "open" || hideDock) return undefined;
     function onKey(e) {
       if (e.key === "Escape") setUi((u) => ({ ...u, mode: "minimized" }));
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [ui.mode]);
+  }, [ui.mode, hideDock]);
 
   // Reopen this tab's conversation after a reload.
   useEffect(() => {
@@ -112,7 +118,7 @@ function ChatDockView() {
   const plant = new URLSearchParams(location.search).get("plant");
   const scope = [page.label, PLANT_LABEL[plant]].filter(Boolean).join(" · ");
 
-  function run(id, prompt) {
+  function run(id, prompt, mentions = []) {
     cancels.current.get(id)?.();
     function emit(event) {
       if (event.type === "start") {
@@ -124,16 +130,21 @@ function ChatDockView() {
       if (event.type === "done" || event.type === "error") cancels.current.delete(id);
       if (event.type === "done" && modeRef.current !== "open") setUnread((n) => n + 1);
     }
+    const base = assistant.getSnapshot();
+    const page =
+      mentions?.length > 0
+        ? { ...base, ui: { ...(base.ui || {}), mentions } }
+        : base;
     const cancel = MOCK
       ? runMockStream(buildPlan(pickScenario(prompt)), emit)
       : streamAssistant(
-          { message: prompt, conversationId: chatRef.current.conversationId, page: assistant.getSnapshot() },
+          { message: prompt, conversationId: chatRef.current.conversationId, page },
           emit,
         );
     cancels.current.set(id, cancel);
   }
 
-  function send(text) {
+  function send(text, meta = {}) {
     const t = String(text || "").trim();
     if (!t || chatRef.current.streamingId) return;
     loadSeq.current += 1; // a question asked now wins over a conversation still loading
@@ -142,7 +153,17 @@ function ChatDockView() {
     const tag = `${Date.now().toString(36)}-${seq.current}`;
     const assistantId = `a-${tag}`;
     dispatch({ type: "send", userId: `u-${tag}`, assistantId, text: t, now: Date.now() });
-    run(assistantId, t);
+    run(assistantId, t, meta.mentions || []);
+  }
+
+  function localNote(text) {
+    seq.current += 1;
+    dispatch({
+      type: "local-note",
+      id: `note-${Date.now().toString(36)}-${seq.current}`,
+      text: String(text || "").trim(),
+      now: Date.now(),
+    });
   }
 
   function openConversation(id) {
@@ -200,6 +221,8 @@ function ChatDockView() {
   function setMode(mode) {
     setUi((u) => ({ ...u, mode }));
   }
+
+  if (hideDock) return null;
 
   if (ui.mode === "closed") {
     return (
@@ -295,7 +318,23 @@ function ChatDockView() {
         </header>
 
         <ChatThread messages={chat.messages} starters={page.starters} onAsk={send} onRetry={retry} />
-        <ChatComposer streaming={streaming} scope={scope} onSend={send} onStop={stop} />
+        <ChatComposer
+          streaming={streaming}
+          scope={scope}
+          mentionContext={{
+            pageId: page.id,
+            pageLabel: page.label,
+            plant,
+            scope,
+          }}
+          onSend={send}
+          onStop={stop}
+          onNewChat={newChat}
+          onLocalNote={localNote}
+          onModel={() =>
+            localNote("Open the full Assistant page to pick a model (/model).")
+          }
+        />
       </section>
     </div>
   );

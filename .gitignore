@@ -27,6 +27,9 @@ backend/**/__pycache__/
 backend/**/*.pyc
 agent_server/**/__pycache__/
 agent_server/**/*.pyc
+agent_server/mlflow.db
+agent_server/mlflow.db-*
+mlruns/
 packages/**/__pycache__/
 packages/**/*.egg-info/
 packages/**/build/

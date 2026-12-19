@@ -1,0 +1,232 @@
+# Northvale Retain AI — Domain Ontology & Business Grounding
+# Captures problem statement, customer book, synthetic scenario stories (S1-S6),
+# SHAP driver themes, personas, RACI workflow, and AI guardrails.
+
+domain:
+  id: northvale_retain_ai
+  title: Northvale Retain AI
+  company: Northvale Building Solutions
+  data_classification: synthetic_demo
+  synthetic_notice: "Synthetic demo dataset (Northvale Building Solutions, seed 20261219, generator v1.1.0). Scores are statistical estimates, not certainties."
+  window_start: "2021-01-01"
+  window_end: "2026-11-30"
+  horizon_days: 90
+  churn_definition: "Eligible customers (>=3 orders in prior 12m) whose next 90-day non-cancelled order value falls below 50% of both their scaled 12-month baseline AND the same 90-day window a year earlier."
+  business_goal: "Detect silent B2B manufacturing customer churn early using leading operational, commercial, payment, and relationship signals, and route grounded retention actions through human review."
+
+customer_book:
+  total_customers: 2400
+  types:
+    - code: NAT_DIST
+      label: National distributor
+      terms_days: 60
+      typical_basket_eur: 25000
+    - code: REG_MERCH
+      label: Regional merchant
+      terms_days: 45
+      typical_basket_eur: 7500
+    - code: INSTALLER
+      label: Installer & contractor
+      terms_days: 30
+      typical_basket_eur: 3500
+    - code: PREFAB_OEM
+      label: Prefab & OEM
+      terms_days: 45
+      typical_basket_eur: 12000
+    - code: RETAIL
+      label: Retail chain
+      terms_days: 60
+      typical_basket_eur: 24000
+    - code: LARGE_CONTR
+      label: Large contractor
+      terms_days: 60
+      typical_basket_eur: 14400
+    - code: EXPORT
+      label: Export agent
+      terms_days: 45
+      typical_basket_eur: 12500
+  tiers: [STRATEGIC, KEY, CORE, TAIL]
+  regions:
+    - code: DACH
+      countries: [DE, AT, CH]
+      plants: [P-DE01, P-DE02]
+    - code: BENELUX
+      countries: [NL, BE]
+      plants: [P-NL01]
+    - code: FRANCE
+      countries: [FR]
+      plants: [P-FR01, P-FR02]
+    - code: IBERIA
+      countries: [ES, PT]
+      plants: [P-ES01]
+    - code: NORDICS
+      countries: [SE, NO, DK]
+      plants: [P-SE01]
+    - code: CEE
+      countries: [PL, CZ, HU]
+      plants: [P-PL01, P-PL02]
+
+designed_stories:
+  - id: S1
+    title: Plant outage at P-NL01
+    window: "2025-03-03 to 2025-05-16"
+    expected_theme: Delivery
+    kind: operational_cause
+    description: Delivery delays spike at P-NL01 driving late-delivery churn across Benelux/DACH.
+  - id: S2
+    title: Insulation list price +9%
+    window: "From 2024-09-01"
+    expected_theme: Commercial
+    kind: commercial_cause
+    description: Price increase in DACH & BENELUX suppresses quote conversion and orders.
+  - id: S3
+    title: Defective fibre-cement batch at P-ES01
+    window: "2025-06-10 to 2025-07-05"
+    expected_theme: Quality
+    kind: operational_cause
+    description: DELAMINATION defect spike raises quality cases, returns, and credit notes.
+  - id: S4
+    title: Account manager departures
+    window: "2024-04-15, 2025-01-20, 2025-10-06"
+    expected_theme: Relationship
+    kind: relationship_cause
+    description: Four-month owner vacancy creates silent relationship erosion.
+  - id: S5
+    title: CEE regional ordering decay
+    window: "From 2025-04-01"
+    expected_theme: Ordering
+    kind: competitive_cause
+    description: 40% of CEE regional merchants and installers decay at 0.94/month.
+  - id: S6
+    title: French housing slowdown (trap)
+    window: "Calendar 2025"
+    expected_theme: Market
+    kind: market_trap
+    description: Macro construction demand drops 25% in France; orders dip without true churn.
+  - id: DRIFT
+    title: Post-cutoff late-delivery drift
+    window: "From 2026-03-01"
+    expected_theme: Delivery
+    kind: population_shift
+    description: System-wide late delivery rates shift upward after the training cutoff.
+
+driver_themes:
+  Ordering:
+    color: "#3e63dd"
+    description: Order value trajectory, frequency, recency, and gap vs typical cadence.
+    features: [orders_value_90d, orders_value_12m_avg_90d, order_value_trend, order_count_90d, order_count_12m, days_since_last_order, avg_order_gap_days, gap_vs_typical]
+  Commercial:
+    color: "#d98a00"
+    description: RFQ activity, quote win rate, open quotes, and non-annual price moves.
+    features: [quotes_90d, quote_win_rate_90d, max_price_increase_180d_pct, quote_value_90d, open_quote_value_eur]
+  Delivery:
+    color: "#d1495b"
+    description: On-time/in-full delivery reliability, days late, delay tickets, and plant capacity.
+    features: [late_delivery_rate_90d, in_full_rate_90d, avg_days_late_90d, delay_tickets_90d, primary_plant_capacity_index]
+  Quality:
+    color: "#c0392b"
+    description: Quality cases, returns, high-severity defects, and credit notes.
+    features: [quality_cases_90d, returns_90d, high_severity_cases_90d, credit_notes_eur_90d]
+  Payment:
+    color: "#7a5fb0"
+    description: Overdue invoices, delay beyond terms, payment terms, and rebate status.
+    features: [avg_days_overdue_90d, overdue_invoices, overdue_amount_eur_90d, payment_terms_days, rebate_agreement]
+  Relationship:
+    color: "#2f5d9e"
+    description: CRM contact cadence, contract disputes, and account-manager vacancy.
+    features: [crm_contacts_90d, days_since_last_contact, dispute_flag_90d, am_vacant]
+  Service:
+    color: "#2f8f9d"
+    description: Technical support ticket volume, high-priority backlog, and CSAT.
+    features: [tickets_90d, avg_csat_90d, high_priority_tickets_90d]
+  "Product mix":
+    color: "#0f7f57"
+    description: Category and division breadth changes (silent share-of-wallet leakage).
+    features: [categories_12m, categories_90d, category_mix_change, divisions_12m]
+  Market:
+    color: "#6b7686"
+    description: Published country construction index and YoY trend (S6 macro trap control).
+    features: [construction_index, construction_index_yoy]
+  Profile:
+    color: "#8a94a3"
+    description: Static customer segment, tier, geography, and tenure attributes.
+    features: [customer_type, tier, region, country, tenure_months]
+
+raci_workflow:
+  - step: 1
+    name: Score and rank all accounts
+    kind: Tool (XGBoost @prod)
+    cco: I
+    ds: R/A
+    kam: I
+    lead: I
+  - step: 2
+    name: Build numbered evidence pack (E1..En)
+    kind: Pipeline / Agent
+    cco: I
+    ds: A
+    kam: C
+    lead: I
+  - step: 3
+    name: Commercial & market context enrichment
+    kind: Feature / Agent
+    cco: I
+    ds: A
+    kam: C
+    lead: I
+  - step: 4
+    name: Recommend grounded actions from closed playbook
+    kind: LLM (claude-sonnet-5-5)
+    cco: C
+    ds: C
+    kam: C
+    lead: A
+  - step: 5
+    name: Grounding filter (drop invalid citations / actions)
+    kind: Tool (deterministic)
+    cco: I
+    ds: A
+    kam: I
+    lead: I
+  - step: 6
+    name: Human review (approve, edit, reject with reason)
+    kind: Approval Gate
+    cco: C (escalations)
+    ds: I
+    kam: I
+    lead: R/A
+  - step: 7
+    name: Prepare engagement draft from approved actions
+    kind: Draft only
+    cco: I
+    ds: I
+    kam: C
+    lead: A
+  - step: 8
+    name: Contact the customer and log field outcome
+    kind: Human
+    cco: I
+    ds: I
+    kam: R
+    lead: A
+  - step: 9
+    name: Monitor outcomes, drift, and DQ expectations
+    kind: Scheduled Job
+    cco: I
+    ds: R
+    kam: C
+    lead: C
+
+guardrails:
+  - risk: Invented facts
+    control: Every claim in case_recommendation must cite verified [E1..En] IDs from case_evidence; unknown IDs are stripped.
+  - risk: Unapproved actions
+    control: suggested_action is constrained to a closed 6-action menu; any off-menu output rewrites to monitor_only.
+  - risk: Over-trust in model score
+    control: Model score shown beside rule_gap baseline, calibrated probability bands, live PR-AUC/Brier, and synthetic notice.
+  - risk: Autonomous customer contact
+    control: Human approval gate required before drafts are usable; zero external email/send tools exist in this module.
+  - risk: Macro slowdown false alarms
+    control: Country construction index (S6) included in features and surfaced in Segments so market dips are separated from churn.
+  - risk: Data leakage
+    control: Point-in-time feature joins require event_date <= as_of_date; future 90d label window strictly separated from score split.

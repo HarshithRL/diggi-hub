@@ -1,0 +1,17 @@
+# Connector registry (no credentials). Access policies can be added later.
+schema_version: 1
+connectors:
+  - id: C01
+    name: Databricks
+    type: default
+    is_active: true
+
+  - id: C02
+    name: MS Office
+    type: external
+    is_active: true
+
+  - id: C03
+    name: External Models
+    type: external
+    is_active: true

@@ -1,0 +1,112 @@
+# Northvale Retain AI — Closed Retention Playbook Catalog
+# Bridges the UI playbook rules (R1-R7) with the live ai_module.case_recommendation
+# closed 6-action enum enforced by notebook 10_generate_recommendations.py.
+
+version: "1.0.0"
+
+rules:
+  - id: R1
+    action_code: schedule_am_call
+    title: Account-manager call within 5 working days
+    trigger: Order value down more than 30% or rising gap vs typical cadence
+    themes: [Ordering, Relationship]
+    owner: Key Account Manager
+    illustrative_save_rate: 0.45
+    enabled_default: true
+    description: Structured check-in call covering upcoming projects, share of wallet, and any unmet service expectations.
+
+  - id: R2
+    action_code: offer_delivery_recovery_plan
+    title: Logistics review and delivery-priority check
+    trigger: Late-delivery rate above 15% or plant outage exposure (e.g. P-NL01)
+    themes: [Delivery]
+    owner: Supply Chain
+    illustrative_save_rate: 0.50
+    enabled_default: true
+    description: Audit recent late shipments by lane/plant and agree temporary priority allocation or split shipments.
+
+  - id: R3
+    action_code: investigate_quality_batch
+    title: Quality follow-up visit and batch inspection
+    trigger: High-severity quality cases, returns spike, or defect code DELAMINATION
+    themes: [Quality, Service]
+    owner: Quality
+    illustrative_save_rate: 0.40
+    enabled_default: true
+    description: Trace affected batch code, expedite credit notes if justified, and share corrective action report.
+
+  - id: R4
+    action_code: resolve_payment_overdue
+    title: Review payment terms with credit control
+    trigger: Overdue invoices or payment delay above 15 days past terms
+    themes: [Payment]
+    owner: Finance
+    illustrative_save_rate: 0.30
+    enabled_default: true
+    description: Reconcile open invoice disputes and coordinate payment schedule before credit hold disrupts ordering.
+
+  - id: R5
+    action_code: schedule_am_call
+    title: Re-engagement offer for dormant account
+    trigger: Extended ordering gap (90+ days or >2x typical cadence)
+    themes: [Ordering]
+    owner: Key Account Manager
+    illustrative_save_rate: 0.35
+    enabled_default: true
+    description: Verify active project pipeline and confirm whether account shifted volume to a competitor.
+
+  - id: R6
+    action_code: review_open_quotes
+    title: Pricing & open-quote review
+    trigger: Quote conversion falling below 20% or recent price-increase impact
+    themes: [Commercial]
+    owner: Pricing
+    illustrative_save_rate: 0.38
+    enabled_default: true
+    description: Audit open/expired RFQs and evaluate targeted commercial positioning against list-price moves.
+
+  - id: R7
+    action_code: monitor_only
+    title: Monitor account & schedule next cycle check
+    trigger: Mild, mixed, or macro-slowdown (S6) signals without operational fault
+    themes: [Market, "Product mix", Profile]
+    owner: Retention Lead
+    illustrative_save_rate: 0.20
+    enabled_default: true
+    description: Hold outreach to prevent over-contacting trap/project-driven accounts; re-score next monthly run.
+
+ai_action_metadata:
+  schedule_am_call:
+    label: Schedule AM Call
+    primary_rule: R1
+    owner: Key Account Manager
+  offer_delivery_recovery_plan:
+    label: Delivery Recovery Plan
+    primary_rule: R2
+    owner: Supply Chain
+  investigate_quality_batch:
+    label: Investigate Quality Batch
+    primary_rule: R3
+    owner: Quality
+  resolve_payment_overdue:
+    label: Resolve Payment Overdue
+    primary_rule: R4
+    owner: Finance
+  review_open_quotes:
+    label: Review Open Quotes
+    primary_rule: R6
+    owner: Pricing
+  monitor_only:
+    label: Monitor Only
+    primary_rule: R7
+    owner: Retention Lead
+
+escalation_rules:
+  - id: ESC-1
+    label: Top-5 strategic accounts by annual revenue require senior co-sign
+  - id: ESC-2
+    label: High-risk accounts with sparse evidence require Retention Lead + CCO sign-off
+  - id: ESC-3
+    label: Active contract disputes in CRM notes route to human-only handling
+  - id: ESC-4
+    label: Two consecutive rejections send the case back to Strategy for rework

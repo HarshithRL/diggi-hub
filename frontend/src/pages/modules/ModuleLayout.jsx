@@ -14,6 +14,7 @@ export default function ModuleLayout({
   navLinks,
   /** When true, every non-chat route uses full-bleed dashboard chrome. */
   allPagesDashboard = false,
+  hideRail = false,
 }) {
   const { pathname } = useLocation();
   const isChat = pathname.startsWith(chatPath);
@@ -32,6 +33,7 @@ export default function ModuleLayout({
       navLinks={navLinks}
       isChat={isChat}
       isDashboard={isDashboard}
+      hideRail={hideRail}
     >
       <Outlet />
     </PageShell>

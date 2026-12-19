@@ -1,0 +1,11 @@
+# DiggiHub control-plane database.
+# Backend selection can still be overridden with DB_BACKEND / PG* / LAKEBASE_*.
+
+# local | postgres | lakebase
+default_backend: local
+
+# Postgres schema used on Lakebase (also HUB_DB_SCHEMA).
+schema: ds_hub
+
+# Stable issuer string stored with Databricks identities.
+identity_issuer: databricks

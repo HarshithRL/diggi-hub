@@ -1,225 +1,172 @@
-"""Mock data for the Profile page (demo / no DB).
+"""Profile and hub payloads driven by backend/config/profile.yml."""
 
-Mirrors the frontend Profile sections (profile-section-*).
-app.py mounts routes and holds mutable session state
-(theme, model, avatar, memory edits).
-"""
+from __future__ import annotations
 
+from config import load_profile
 from platform_databricks import identity_fields
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-def _flag(value):
-    """Parse demo toggle strings like \"True\" / \"False\" into booleans."""
-    return str(value).strip().lower() in ("true", "1", "yes", "on")
+def _cfg() -> dict:
+    return load_profile()
 
 
-# ---------------------------------------------------------------------------
-# Profile  (profile-section-profile)
-# Hero card: name, email, persona / status badges, avatar.
-#
-# profile_picture["pic"] = [use_image, image_path, initials]
-#   use_image True  -> serve the image at image_path
-#   use_image False -> fall back to initials (last list element)
-# ---------------------------------------------------------------------------
+def is_admin(email: str) -> bool:
+    emails = {str(e).strip().lower() for e in (_cfg().get("admin_emails") or []) if e}
+    return (email or "").strip().lower() in emails
 
-profile_picture = {
-    "pic": [True, r"C:\Users\HarshithR\Downloads\profile_image.jpg", "HR"],
-}
+
+def landing(hub_access, module_slugs):
+    """'hub', the slug of the one module the user has, or 'contact_admin'."""
+    slugs = list(module_slugs)
+    if hub_access or len(slugs) > 1:
+        return "hub"
+    if len(slugs) == 1:
+        return slugs[0]
+    return "contact_admin"
+
+
+def landing_path(hub_access, module_slugs):
+    where = landing(hub_access, module_slugs)
+    return "/" if where in ("hub", "contact_admin") else f"/{where}"
+
+
+def modules_grant():
+    """Assigned modules for Profile and hub access checks."""
+    return [dict(row) for row in (_cfg().get("modules_grant") or [])]
+
+
+def modules_catalog():
+    """Full module catalog for the hub (before grant / filter)."""
+    return [dict(row) for row in (_cfg().get("modules_catalog") or [])]
+
+
+def hub_categories(modules=None):
+    """Ordered category labels for the hub filter tabs."""
+    catalog = modules if modules is not None else modules_catalog()
+    order = list(_cfg().get("category_order") or [])
+    ordered = [c for c in order if any(m.get("category") == c for m in catalog)]
+    ordered += sorted({m.get("category") for m in catalog if m.get("category")} - set(ordered))
+    return ordered
+
+
+def hub_greeting(display_name=""):
+    """Format the hub hero title as \"Hey {first name}\"."""
+    name = (display_name or "").strip()
+    first = name.split()[0] if name else ""
+    return f"Hey {first}" if first else "Hey"
 
 
 def avatar_config():
-    """Resolve profile_picture into use_image / path / initials for the hero avatar."""
-    pic = profile_picture.get("pic") or [False, "", "HR"]
-    use_image = bool(pic[0]) if len(pic) >= 1 else False
-    path = str(pic[1]).strip() if len(pic) >= 2 else ""
-    initials = str(pic[2]).strip() if len(pic) >= 3 and str(pic[2]).strip() else "HR"
+    """Resolve avatar into use_image / path / initials for the hero avatar."""
+    pic = _cfg().get("avatar") or {}
+    use_image = bool(pic.get("use_image"))
+    path = str(pic.get("path") or "").strip()
+    initials = str(pic.get("initials") or "HR").strip() or "HR"
     if use_image and path:
         return {"use_image": True, "path": path, "initials": initials}
     return {"use_image": False, "path": None, "initials": initials}
 
 
-# ---------------------------------------------------------------------------
-# Modules  (profile-section-modules)
-# Apps the user can open from the hub. Also used as the /api/me grant list.
-#
-# module_associated: name -> [tagline, icon_id, status]
-#   icon_id maps to ModuleIcon on the frontend
-#   (aladdin = clipboard).
-# ---------------------------------------------------------------------------
-
-module_associated = {
-    "Aladdin": [
-        "Vendor shortlists, quote comparison, and purchase orders.",
-        "aladdin",
-        "active",
-    ],
-}
-
-
-def modules_grant():
-    """Assigned modules for Profile and hub access checks."""
-    return [
-        {
-            "slug": icon,
-            "name": name,
-            "status": status,
-            "subsection": tagline,
-            "icon": icon,
-        }
-        for name, (tagline, icon, status) in module_associated.items()
-    ]
-
-
-# ---------------------------------------------------------------------------
-# Connectors  (profile-section-connectors)
-# Databricks lakehouse toggle + Microsoft 365 / SharePoint stubs.
-# ---------------------------------------------------------------------------
-
-# String flag: "True" = switch on, "False" = switch off.
-databricks_connector = "False"
-
-MicrosoftStatus = {
-    "state": "disconnected",
-    "account": None,
-}
-
-SharePointStatus = {
-    "state": "not_configured",
-    "sites": [],
-}
-
-
 def ms_status_payload():
-    return dict(MicrosoftStatus)
-
-
-def sp_status_payload():
-    return dict(SharePointStatus)
-
-
-# ---------------------------------------------------------------------------
-# Memory  (profile-section-memory)
-# "Use memory in chats" toggle + remembered preference items.
-# ---------------------------------------------------------------------------
-
-# String flag: "True" = switch on, "False" = switch off.
-memory = "True"
-
-Memory = [
-    {
-        "id": "m1",
-        "text": "Prefers concise answers with a short recommendation first.",
-        "source": "Learned from chat · Oct 21",
-    },
-    {
-        "id": "m2",
-        "text": "Works mostly with EMEA procurement data.",
-        "source": "Learned from chat · Oct 18",
-    },
-    {
-        "id": "m3",
-        "text": "Asks for tables when comparing vendors or quotes.",
-        "source": "Added manually · Oct 12",
-    },
-]
-
-
-def memory_payload():
+    ms = (_cfg().get("connectors") or {}).get("microsoft") or {}
     return {
-        "enabled": _flag(memory),
-        "items": list(Memory),
+        "state": ms.get("state") or "disconnected",
+        "account": ms.get("account"),
     }
 
 
-# ---------------------------------------------------------------------------
-# Usage  (profile-section-usage)
-# Token / message totals and per-module breakdown for the current period.
-# ---------------------------------------------------------------------------
+def sp_status_payload():
+    sp = (_cfg().get("connectors") or {}).get("sharepoint") or {}
+    return {
+        "state": sp.get("state") or "not_configured",
+        "sites": list(sp.get("sites") or []),
+    }
 
-Usage = {
-    "total_tokens": 2_500_000,
-    "total_messages": 421,
-    "tokens_by_module": {
-        "aladdin": {"name": "Aladdin", "tokens": 2_500_000},
-    },
-}
+
+def memory_payload():
+    mem = _cfg().get("memory") or {}
+    return {
+        "enabled": bool(mem.get("enabled")),
+        "items": [dict(item) for item in (mem.get("items") or [])],
+    }
 
 
 def usage_payload(period):
+    usage = _cfg().get("usage") or {}
+    tokens = int(usage.get("total_tokens") or 0)
+    messages = int(usage.get("total_messages") or 0)
     by_module = [
-        {"slug": slug, "name": meta["name"], "tokens": meta["tokens"], "requests": 0}
-        for slug, meta in Usage["tokens_by_module"].items()
+        {
+            "slug": slug,
+            "name": meta.get("name") or slug,
+            "tokens": int(meta.get("tokens") or 0),
+            "requests": 0,
+        }
+        for slug, meta in (usage.get("tokens_by_module") or {}).items()
     ]
     return {
         "period": period,
-        "requests": Usage["total_messages"],
-        "tokens": Usage["total_tokens"],
-        "prompt_tokens": int(Usage["total_tokens"] * 0.65),
-        "completion_tokens": int(Usage["total_tokens"] * 0.35),
-        "tool_calls": Usage["total_messages"],
+        "requests": messages,
+        "tokens": tokens,
+        "prompt_tokens": int(tokens * 0.65),
+        "completion_tokens": int(tokens * 0.35),
+        "tool_calls": messages,
         "presentations": 0,
         "by_module": by_module,
     }
 
 
-# ---------------------------------------------------------------------------
-# Preferences  (profile-section-preferences)
-# Theme mode + default model picker.
-# ---------------------------------------------------------------------------
-
-Theme = "dark"
-Default_Model = "haiku"
-
-Models = {
-    "default": "haiku",
-    "models": [
-        {"id": "haiku", "alias": "haiku", "label": "Haiku"},
-        {"id": "claude-haiku-4-5", "label": "Claude Haiku 4.5"},
-        {"id": "claude-sonnet-4-6", "label": "Claude Sonnet 4.6"},
-    ],
-}
-
-
 def models_payload():
+    prefs = _cfg().get("preferences") or {}
     return {
-        "default": Models["default"],
-        "models": [dict(model) for model in Models["models"]],
+        "default": prefs.get("default_model") or "haiku",
+        "models": [dict(model) for model in (prefs.get("models") or [])],
     }
 
 
-# ---------------------------------------------------------------------------
-# Account  (profile-section-account)
-# Persona, status, hub listing, start page.
-# Name and email come from platform_databricks.identity_fields.
-# ---------------------------------------------------------------------------
-
-Account = {
-    "persona": "member",
-    "status": "active",
-    "start_page": "Module hub",
-    "listed_in_hub": True,
-}
+def default_theme():
+    return str((_cfg().get("preferences") or {}).get("theme") or "dark")
 
 
-# ---------------------------------------------------------------------------
-# Aggregate payloads
-# Built from the blocks above for GET /api/me and related routes.
-# ---------------------------------------------------------------------------
+def default_model():
+    return str((_cfg().get("preferences") or {}).get("default_model") or "haiku")
+
+
+def databricks_connector_enabled():
+    return bool((_cfg().get("connectors") or {}).get("databricks_lakehouse"))
+
 
 def profile_payload(identity):
     """Identity + preferences used by GET /api/me. Name and email come from Databricks."""
+    account = _cfg().get("account") or {}
+    grants = modules_grant()
+    slugs = [g["slug"] for g in grants if g.get("slug")]
+    hub_access = bool(account.get("listed_in_hub"))
+    email = (identity.get("email") or "").strip()
+    no_access = not hub_access and not grants
     return {
         **identity_fields(identity),
-        "persona": Account["persona"],
-        "status": Account["status"],
-        "hub": Account["listed_in_hub"],
-        "start_page": Account["start_page"],
-        "preferred_mode": Theme,
-        "preferred_model": Default_Model,
-        "databricks_connector": _flag(databricks_connector),
-        "modules": modules_grant(),
+        "persona": account.get("persona") or "member",
+        "status": account.get("status") or "active",
+        "hub": hub_access,
+        "hub_access": hub_access,
+        "start_page": account.get("start_page") or "Module hub",
+        "preferred_mode": default_theme(),
+        "preferred_model": default_model(),
+        "databricks_connector": databricks_connector_enabled(),
+        "contact_admin": no_access,
+        "landing": landing(hub_access, slugs),
+        "landing_path": landing_path(hub_access, slugs),
+        "is_admin": is_admin(email),
+        "modules": [
+            {
+                "slug": g.get("slug"),
+                "name": g.get("name"),
+                "icon": g.get("icon") or g.get("slug"),
+                "permission": "admin" if is_admin(email) else "member",
+                "status": g.get("status"),
+                "subsection": g.get("subsection"),
+            }
+            for g in grants
+        ],
     }

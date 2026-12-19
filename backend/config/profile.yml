@@ -1,0 +1,160 @@
+# Profile + hub demo data (no DB). Identity (name/email) comes from Databricks.
+
+account:
+  persona: member
+  status: active
+  start_page: Module hub
+  listed_in_hub: true
+
+# Emails that receive is_admin on /api/me.
+admin_emails:
+  - harshith.r@diggibyte.com
+
+preferences:
+  theme: dark
+  default_model: haiku
+  models:
+    - id: haiku
+      alias: haiku
+      label: Haiku
+    - id: claude-haiku-4-5
+      label: Claude Haiku 4.5
+    - id: claude-sonnet-4-6
+      label: Claude Sonnet 4.6
+
+# Granted modules for /api/me (slug used for access checks).
+modules_grant:
+  - slug: aladdin
+    name: Aladdin
+    icon: aladdin
+    status: active
+    subsection: Vendor shortlists, quote comparison, and purchase orders.
+  - slug: aladdin-v2
+    name: Aladdin V2
+    icon: aladdin-v2
+    status: active
+    subsection: Plant cost blocks, loss cockpit, and scrap for Delfzijl and KOB.
+  - slug: retail-ai
+    name: Retail AI
+    icon: retail-ai
+    status: active
+    subsection: Customer churn risk, segments, retention playbooks, and review queue.
+
+# Hub catalog for GET /api/modules (id must match grant slug).
+modules_catalog:
+  - id: aladdin
+    name: Aladdin
+    tagline: Shortlists vendors, compares quotes, and tracks open purchase orders.
+    category: Aladdin
+    hue: 168
+    glyph: doc
+    status: live
+    model: Reasoning · Large
+    latency_ms: 880
+    accuracy: 93.4
+    sessions_this_week: 186
+    capabilities:
+      - Vendor Comparison
+      - RFQ Generation
+      - Purchase orders
+      - Contract Management
+    data_sources:
+      - Vendor master
+      - Quote inbox
+      - Open PO register
+    starters:
+      - Compare the three quotes on PO-4418
+      - Which open purchase orders are past their promised date?
+      - Draft an RFQ for insulation suppliers
+  - id: aladdin-v2
+    name: Aladdin V2
+    tagline: Plant cost blocks, loss cockpit, and scrap for Delfzijl and KOB.
+    category: Aladdin V2
+    hue: 38
+    glyph: coin
+    status: beta
+    model: Reasoning · Large
+    latency_ms: 720
+    accuracy: 91.2
+    sessions_this_week: 24
+    capabilities:
+      - Cost blocks
+      - Loss cockpit
+      - Scrap Pareto
+    data_sources:
+      - synapse-prd.pbi
+      - Plant workbook
+    starters:
+      - Where is conversion cost sitting this year at Delfzijl?
+      - Which scrap reasons drive the most euro waste?
+      - How do the cost blocks reconcile to the P&L?
+  - id: retail-ai
+    name: Retail AI
+    tagline: Customer retention, churn risk scoring, evidence-linked briefs, and human-reviewed playbooks.
+    category: Retail AI
+    hue: 28
+    glyph: chart
+    status: beta
+    model: Reasoning · Large
+    latency_ms: 680
+    accuracy: 92.0
+    sessions_this_week: 0
+    capabilities:
+      - Churn Risk
+      - Customer 360
+      - Retention Queue
+    data_sources:
+      - harshith_r.gold.*
+      - harshith_r.ai_module.*
+      - Playbook R1–R7
+    starters:
+      - Who should I chase first?
+      - Explain the alert threshold
+      - Summarise pending proposals
+
+category_order:
+  - Aladdin
+  - Aladdin V2
+  - Retail AI
+
+connectors:
+  databricks_lakehouse: false
+  microsoft:
+    state: disconnected
+    account: null
+  sharepoint:
+    state: not_configured
+    sites: []
+
+memory:
+  enabled: true
+  items:
+    - id: m1
+      text: Prefers concise answers with a short recommendation first.
+      source: Learned from chat · Oct 21
+    - id: m2
+      text: Works mostly with EMEA procurement data.
+      source: Learned from chat · Oct 18
+    - id: m3
+      text: Asks for tables when comparing vendors or quotes.
+      source: Added manually · Oct 12
+
+usage:
+  total_tokens: 2500000
+  total_messages: 421
+  tokens_by_module:
+    aladdin:
+      name: Aladdin
+      tokens: 2500000
+
+# Profile picture. Uploads persist on users.profile_pic; use_image/path is a local fallback only.
+avatar:
+  use_image: false
+  path: ""
+  initials: HR
+  max_bytes: 2097152  # 2 MB
+  allowed_types:
+    - image/png
+    - image/jpeg
+    - image/webp
+    - image/gif

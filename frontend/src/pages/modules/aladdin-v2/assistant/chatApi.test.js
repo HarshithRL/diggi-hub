@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildSnapshot, loadConversation, parseSseBlock, streamAssistant } from "./chatApi.js";
+import { buildSnapshot, listConversations, listModels, loadConversation, parseSseBlock, streamAssistant } from "./chatApi.js";
 
 const enc = new TextEncoder();
 
@@ -46,15 +46,42 @@ test("parseSseBlock reads the event name and joins data lines, skipping comments
   assert.equal(parseSseBlock(""), null);
 });
 
-test("streamAssistant posts the message, conversation and page snapshot", async () => {
+test("streamAssistant posts the message, conversation, model_alias, trigger and page snapshot", async () => {
   const { calls } = await collect(["event: done\ndata: {}\n\n"]);
   assert.equal(calls[0].url, "/api/modules/aladdin-v2/chat/stream");
   assert.equal(calls[0].init.method, "POST");
   assert.deepEqual(JSON.parse(calls[0].init.body), {
     message: "Hi",
     conversation_id: "c1",
+    trigger: "aladdin_agent",
     page: { page_id: "scrap" },
   });
+
+  const modelCalls = [];
+  await new Promise((resolve) => {
+    streamAssistant(
+      { message: "Hi", conversationId: "cv_1", modelAlias: "claude-sonnet-4-6", page: { page_id: "scrap" } },
+      (e) => { if (e.type === "done" || e.type === "error") resolve(); },
+      {
+        fetchImpl: async (url, init) => {
+          modelCalls.push(JSON.parse(init.body));
+          return new Response("event: done\ndata: {}\n\n", { status: 200 });
+        },
+      },
+    );
+  });
+  assert.equal(modelCalls[0].model_alias, "claude-sonnet-4-6");
+});
+
+test("listModels and listConversations fetch the agent_server endpoints", async () => {
+  const urls = [];
+  const fetchImpl = async (url) => {
+    urls.push(url);
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  };
+  await listModels({ fetchImpl });
+  await listConversations({ fetchImpl });
+  assert.deepEqual(urls, ["/api/modules/aladdin-v2/models", "/api/modules/aladdin-v2/conversations"]);
 });
 
 test("streamAssistant emits each event in order, across split chunks and keepalives", async () => {

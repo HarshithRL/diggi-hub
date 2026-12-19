@@ -10,5 +10,6 @@ for path in (
     ROOT / "packages" / "platform-databricks" / "src",
     ROOT / "packages" / "platform-database" / "src",
     ROOT / "packages" / "platform-models" / "src",
+    ROOT / "packages" / "authorization" / "src",
 ):
     sys.path.insert(0, str(path))

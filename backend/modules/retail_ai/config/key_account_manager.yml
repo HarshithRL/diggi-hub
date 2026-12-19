@@ -1,0 +1,91 @@
+# Persona Config — Key Account Manager (KAM)
+id: kam
+name: Key Account Manager
+short_name: KAM
+tagline: Owns the customer relationship
+accent_color: "#2f5d9e"
+home_page: worklist
+nav_pages: [assistant, worklist, c360, segments, playbooks]
+
+# Live scoping: frontend selector loads real AM names (Account Manager 001..063)
+scoping:
+  mode: account_manager
+  query: account_managers
+  default_strategy: highest_risk_count
+
+mission: Keep assigned accounts buying by acting early on the right signals, combining AI evidence with field knowledge.
+
+responsibilities:
+  - Work the ranked worklist for assigned accounts every day
+  - Validate AI evidence (E1..En) against field reality
+  - Call or visit the customer using the approved retention brief
+  - Record outcomes and field context back into CRM
+  - Escalate accounts where local risk is not yet visible in orders
+
+decisions:
+  - Whom to contact first within assigned book
+  - Whether evidence matches reality
+  - How to frame outreach within the approved action
+
+data_access:
+  reads:
+    - harshith_r.gold.mart_worklist
+    - harshith_r.gold.mart_case_profile
+    - harshith_r.gold.mart_case_drivers
+    - harshith_r.ai_module.case_evidence
+    - harshith_r.ai_module.case_recommendation
+    - harshith_r.sliver.fact_sales_order
+  writes:
+    - crm_interaction (field notes — roadmap)
+  enrichment: Field ground truth — visit outcomes, disputed evidence, buyer changes.
+
+kpis:
+  - id: own_accounts
+    label: Assigned accounts
+    query: worklist_page
+    unit: count
+    baseline: "Active book"
+  - id: own_high_risk
+    label: High-risk accounts
+    query: worklist_page
+    unit: count
+    baseline: "Early warning"
+  - id: own_revenue_at_risk
+    label: Book revenue at risk
+    query: worklist_page
+    unit: eur
+    baseline: "90d exposure"
+  - id: own_open_quotes
+    label: Open quote value
+    query: worklist_page
+    unit: eur
+    baseline: "Active RFQs"
+  - id: own_overdue_eur
+    label: Overdue invoices
+    query: worklist_page
+    unit: eur
+    baseline: "Past terms"
+
+page_queries:
+  worklist:
+    - worklist_page
+    - account_managers
+    - case_recommendations_all
+    - case_reviews_all
+  c360:
+    - case_profile
+    - case_drivers
+    - case_evidence_for_customer
+    - case_orders_monthly
+    - case_recommendations_all
+    - case_reviews_all
+
+assistant_prompts:
+  - label: Today's priority call
+    text: Who should I call first in my assigned book, and what is their top risk driver?
+  - label: Account evidence
+    text: Summarise the E1–E5 evidence behind my highest-risk account in Customer 360.
+  - label: Pre-call brief
+    text: Draft a concise call brief for my top High-risk account without mentioning the churn score.
+  - label: Market vs us
+    text: For my falling accounts, is it a local relationship issue or a country market slowdown?

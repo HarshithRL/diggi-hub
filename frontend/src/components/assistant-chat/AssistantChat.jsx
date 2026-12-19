@@ -10,6 +10,7 @@ import HistorySidebar from "./HistorySidebar.jsx";
 import ChatHeader from "./ChatHeader.jsx";
 import MessageList from "./MessageList.jsx";
 import Composer from "./Composer.jsx";
+import InterruptCard from "./InterruptCard.jsx";
 import ArtifactPanel from "./ArtifactPanel.jsx";
 import ArtifactRail from "./ArtifactRail.jsx";
 import { computeLayout } from "./layout.js";
@@ -43,8 +44,10 @@ export default function AssistantChat({
   artifactsOpen,
   artifactView = "chart",
   artifactCopied = false,
+  artifactLinkCopied = false,
   sidePref = null,
   demoLabel = "Demo data",
+  projectSpace = null,
   handlers,
 }) {
   const rootRef = useRef(null);
@@ -88,7 +91,19 @@ export default function AssistantChat({
             sidebarOpen={layout.sideOpen}
             onToggleSidebar={() => handlers.onSidebarPref(layout.sideOpen ? "closed" : "open")}
           />
-          <MessageList session={session} conversation={conversation} handlers={handlers} />
+          <MessageList
+            session={session}
+            conversation={conversation}
+            suggestions={session === "new" ? composer.suggestions : []}
+            handlers={handlers}
+          />
+          {conversation.pendingInterrupt && handlers.onResumeInterrupt ? (
+            <InterruptCard
+              interrupt={conversation.pendingInterrupt}
+              onDecide={handlers.onResumeInterrupt}
+              busy={Boolean(composer.streaming)}
+            />
+          ) : null}
           <Composer session={session} composer={composer} handlers={handlers} />
         </main>
         {artifactsOpen ? (
@@ -97,10 +112,12 @@ export default function AssistantChat({
             selectedId={selectedArtifactId}
             view={artifactView}
             copied={artifactCopied}
+            linkCopied={artifactLinkCopied}
+            projectSpace={projectSpace}
             handlers={handlers}
           />
         ) : (
-          <ArtifactRail artifacts={artifacts} handlers={handlers} />
+          <ArtifactRail artifacts={artifacts} projectSpace={projectSpace} handlers={handlers} />
         )}
       </div>
     </section>

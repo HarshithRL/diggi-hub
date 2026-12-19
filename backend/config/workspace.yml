@@ -1,0 +1,17 @@
+# Workspace + CLI profile manifest.
+# Swap with DIGGI_WORKSPACE=dev|hak (overrides `active` below).
+# Host and CLI profile pass through to DATABRICKS_HOST / DATABRICKS_CONFIG_PROFILE.
+active: hak
+
+workspaces:
+  dev:
+    label: Diggi Dev
+    host: https://adb-7488500312027058.18.azuredatabricks.net
+    cli_profile: diggi-dev
+    enabled: true
+
+  hak:
+    label: Diggi Hak
+    host: https://diggibyte.databricks.com
+    cli_profile: diggi-hak
+    enabled: true

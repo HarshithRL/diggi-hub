@@ -33,6 +33,7 @@ from platform_models.auth import (
     DatabricksSdkTokenProvider,
     ForwardedUserTokenProvider,
     GatewayBearerAuth,
+    StaticTokenProvider,
     running_in_databricks_app,
     TokenProvider,
 )
@@ -62,11 +63,20 @@ def _with_auth(client: Any, auth: GatewayBearerAuth) -> Any:
 
 
 def _provider_for(registry: Registry, host: str | None) -> TokenProvider:
-    sdk = DatabricksSdkTokenProvider(host=host, profile=os.environ.get("DATABRICKS_CONFIG_PROFILE"))
+    # Laptop PAT (matches Databricks playground OpenAI client). Prefer over CLI
+    # profile OAuth when DATABRICKS_TOKEN is set — Apps OBO still wins when a
+    # forwarded user token is present on the request.
+    pat = (os.environ.get("DATABRICKS_TOKEN") or "").strip()
+    if pat:
+        local: TokenProvider | None = StaticTokenProvider(pat, host=host)
+    else:
+        local = DatabricksSdkTokenProvider(
+            host=host, profile=os.environ.get("DATABRICKS_CONFIG_PROFILE")
+        )
     if registry.auth.mode == "app":
-        return sdk
+        return local
     return ForwardedUserTokenProvider(
-        host=host, local_dev_fallback=sdk if registry.auth.local_dev_fallback else None
+        host=host, local_dev_fallback=local if registry.auth.local_dev_fallback else None
     )
 
 
@@ -216,6 +226,7 @@ class ModelFactory:
                 "kind": spec.kind.value,
                 "api": spec.api.value,
                 "family": spec.family,
+                "description": spec.description,
                 "service_name": self.registry.service_name(spec),
                 "fallbacks": [s.id for s in self.registry.fallback_chain(spec.id)],
             }
@@ -225,15 +236,18 @@ class ModelFactory:
     @property
     def base_url(self) -> str:
         if self._base_url is None:
+            env = self.registry.active_environment
             host = (
-                self.registry.active_environment.host
+                env.gateway_host
+                or env.host
                 or self.registry.gateway.host
                 or self._token_provider.host
             )
             if not host:
                 raise ModelFactoryError(
-                    "workspace host unknown: set DATABRICKS_HOST, gateway.host in the "
-                    "registry, or configure a Databricks CLI profile"
+                    "workspace host unknown: set DATABRICKS_HOST, gateway.host / "
+                    "environments.*.gateway_host in the registry, or configure a "
+                    "Databricks CLI profile"
                 )
             self._base_url = host.rstrip("/") + self.registry.gateway.base_path
         return self._base_url

@@ -2,7 +2,15 @@
 // Each artifact's `data` shape is documented next to its renderer. Every kind also carries `data.text` for copy and download.
 import { renderRich } from "./richText.jsx";
 
-export const KIND_ICON = { chart: "chart", table: "table", query: "query", doc: "doc" };
+export const KIND_ICON = {
+  chart: "chart",
+  table: "table",
+  query: "query",
+  doc: "doc",
+  dashboard: "chart",
+  slides: "doc",
+  worksheet: "table",
+};
 
 const AXIS_PX_PER_K = 0.8; // 200 px plot for a €250k axis, as in the design
 const SERIES_COLORS = [
@@ -167,11 +175,156 @@ function UnknownArtifact({ artifact }) {
   return <div className="ax-muted">No preview for this kind ({artifact.kind}).</div>;
 }
 
+function markNumeric(m) {
+  const raw = m?.value ?? m?.revenue_at_risk_eur ?? m?.y ?? m?.n;
+  if (typeof raw === "number" && Number.isFinite(raw)) return raw;
+  if (typeof raw === "string") {
+    const cleaned = raw.replace(/[€$£,\s]/g, "").replace(/([MmKk])$/, (_, s) => (s.toLowerCase() === "m" ? "e6" : "e3"));
+    const n = Number(cleaned);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+function markDisplay(m) {
+  if (m?.display != null) return String(m.display);
+  if (m?.right != null) return String(m.right);
+  const v = m?.value ?? m?.revenue_at_risk_eur ?? m?.y ?? "";
+  return v === "" || v == null ? "" : String(v);
+}
+
+/** Compact ranked bar — mirrors Retail AI HBar layout without a retail page import. */
+function DashHBar({ label, value, max, right, problem }) {
+  const widthPct = Math.min(100, ((Number(value) || 0) / (max || 1)) * 100);
+  return (
+    <div className={`ax-dash-hbar${problem ? " is-problem" : ""}`} title={label}>
+      <span className="ax-dash-hbar-label">{label}</span>
+      <div className="ax-dash-hbar-track">
+        <i className="ax-dash-hbar-fill" style={{ width: `${widthPct}%` }} />
+      </div>
+      <span className="ax-dash-hbar-right">{right}</span>
+    </div>
+  );
+}
+
+// data: { question, range?, kpis: [{label,value,baseline,problem?}], main?: {type, marks|rows|series} }
+function DashboardArtifact({ artifact }) {
+  const { question, range, kpis = [], main, note } = artifact.data || {};
+  const marks = (main?.marks || main?.rows || main?.series || []).slice(0, 12);
+  const numericMarks = marks
+    .map((m, i) => {
+      const n = markNumeric(m);
+      return {
+        key: m.label || m.name || m.id || `Row ${i + 1}`,
+        label: m.label || m.name || m.id || `Row ${i + 1}`,
+        n,
+        right: markDisplay(m),
+        problem: Boolean(m.problem),
+      };
+    })
+    .filter((m) => m.n != null);
+  const maxBar = Math.max(...numericMarks.map((m) => m.n), 1);
+  const useBars = numericMarks.length > 0;
+
+  return (
+    <div className="ax-art-stack ax-dash">
+      <div className="ax-dash-head">
+        <div className="ax-doc-title">{question || artifact.title}</div>
+        {range ? <div className="ax-muted ax-small ax-dash-range">{range}</div> : null}
+      </div>
+
+      {kpis.length > 0 ? (
+        <div className="ax-dash-kpis" role="list" aria-label="Dashboard KPIs">
+          {kpis.slice(0, 6).map((k) => (
+            <div
+              key={k.label}
+              className={`ax-dash-kpi${k.problem ? " is-problem" : ""}`}
+              role="listitem"
+              title={k.baseline || ""}
+            >
+              <div className={`ax-dash-kpi-val${k.problem ? " is-danger" : ""}`}>{k.value}</div>
+              <div className="ax-dash-kpi-label">
+                {k.label}
+                {k.problem ? " · attention" : ""}
+              </div>
+              {k.baseline ? <div className="ax-muted ax-small">{k.baseline}</div> : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {marks.length > 0 ? (
+        <div className="ax-dash-main" aria-label="Dashboard main view">
+          {useBars
+            ? numericMarks.map((m) => (
+                <DashHBar key={m.key} label={m.label} value={m.n} max={maxBar} right={m.right} problem={m.problem} />
+              ))
+            : (
+              <div role="table" className="ax-data-table">
+                {marks.map((m, i) => {
+                  const label = m.label || m.name || m.id || `Row ${i + 1}`;
+                  return (
+                    <div role="row" key={label} className="ax-row">
+                      <span role="cell" className="ax-left">
+                        {label}
+                      </span>
+                      <span role="cell">{markDisplay(m)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+        </div>
+      ) : null}
+
+      {note ? <div className="ax-muted ax-small">{note}</div> : null}
+    </div>
+  );
+}
+
+// data: { slides: [{ title, bullets?: string[], chart?: object }] }
+function SlidesArtifact({ artifact }) {
+  const slides = artifact.data?.slides || [];
+  return (
+    <div className="ax-art-stack">
+      {slides.slice(0, 8).map((s, i) => (
+        <div key={s.title || i} className="ax-doc" style={{ marginBottom: "0.75rem" }}>
+          <div className="ax-doc-title">
+            {i + 1}. {s.title || "Slide"}
+          </div>
+          {Array.isArray(s.bullets) && (
+            <ul>
+              {s.bullets.slice(0, 5).map((b) => (
+                <li key={b}>{renderRich(b)}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// data: { sheet?, columns: string[], rows: (string|number)[][] }
+function WorksheetArtifact({ artifact }) {
+  const columns = artifact.data?.columns || [];
+  const rows = artifact.data?.rows || [];
+  return (
+    <div className="ax-art-stack">
+      {artifact.data?.sheet && <div className="ax-muted ax-small">{artifact.data.sheet}</div>}
+      <TableArtifact artifact={{ data: { columns, rows, totalRow: false } }} />
+    </div>
+  );
+}
+
 export const ARTIFACT_RENDERERS = {
   chart: ChartArtifact,
   table: TableArtifact,
   query: QueryArtifact,
   doc: DocArtifact,
+  dashboard: DashboardArtifact,
+  slides: SlidesArtifact,
+  worksheet: WorksheetArtifact,
 };
 
 export function ArtifactBody({ artifact, view, onView }) {

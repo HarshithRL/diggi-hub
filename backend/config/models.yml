@@ -1,0 +1,190 @@
+# Catalog metadata supplied by the user; not verified against a live workspace.
+# IDs are internal stable keys, NOT Databricks serving endpoint names.
+# The meaning of the source's numeric 0 column was not specified; it is omitted.
+# Null endpoints must be explicitly resolved and verified before invocation.
+schema_version: 1
+models:
+  - id: gpt-6.3-astra
+    name: GPT 6.3 Astra
+    model_type: llm
+    publisher: system.ai
+    release_date: "2026-12-11"
+    endpoint_name: null
+    is_active: true
+
+  - id: gpt-6.2-sol
+    name: GPT 6.2 Sol
+    model_type: llm
+    publisher: system.ai
+    release_date: "2026-11-17"
+    endpoint_name: null
+    is_active: true
+
+  - id: claude-fable-5.2
+    name: Claude Fable 5.2
+    model_type: llm
+    publisher: system.ai
+    release_date: "2026-11-09"
+    endpoint_name: null
+    is_active: true
+
+  - id: claude-haiku-5.5
+    name: Claude Haiku 5.5
+    model_type: llm
+    publisher: system.ai
+    release_date: "2026-10-07"
+    endpoint_name: null
+    is_active: true
+
+  - id: openjev-qwen3.5-4b
+    name: Openjev Qwen3.5 4B
+    model_type: llm
+    publisher: system.ai
+    release_date: "2026-10-01"
+    endpoint_name: null
+    is_active: true
+
+  - id: claude-sonnet-5.5
+    name: Claude Sonnet 5.5
+    model_type: llm
+    publisher: system.ai
+    release_date: "2026-09-28"
+    endpoint_name: null
+    is_active: true
+
+  - id: claude-opus-5.5
+    name: Claude Opus 5.5
+    model_type: llm
+    publisher: system.ai
+    release_date: "2026-09-22"
+    endpoint_name: null
+    is_active: true
+
+  - id: claude-fable-5.1
+    name: Claude Fable 5.1
+    model_type: llm
+    publisher: system.ai
+    release_date: "2026-09-01"
+    endpoint_name: null
+    is_active: true
+
+  - id: claude-opus-5
+    name: Claude Opus 5
+    model_type: llm
+    publisher: system.ai
+    release_date: "2026-07-24"
+    endpoint_name: null
+    is_active: true
+
+  - id: claude-sonnet-5
+    name: Claude Sonnet 5
+    model_type: llm
+    publisher: system.ai
+    release_date: "2026-06-30"
+    endpoint_name: null
+    is_active: true
+
+  - id: claude-fable-5
+    name: Claude Fable 5
+    model_type: llm
+    publisher: system.ai
+    release_date: "2026-06-09"
+    endpoint_name: null
+    is_active: true
+
+  - id: claude-opus-4.8
+    name: Claude Opus 4.8
+    model_type: llm
+    publisher: system.ai
+    release_date: "2026-05-28"
+    endpoint_name: null
+    is_active: true
+
+  - id: qwen3.5-122b-a10b
+    name: Qwen3.5 122B A10B
+    model_type: llm
+    publisher: system.ai
+    release_date: "2026-04-23"
+    endpoint_name: null
+    is_active: true
+
+  - id: claude-opus-4.7
+    name: Claude Opus 4.7
+    model_type: llm
+    publisher: system.ai
+    release_date: "2026-04-16"
+    endpoint_name: null
+    is_active: true
+
+  - id: claude-sonnet-4.6
+    name: Claude Sonnet 4.6
+    model_type: llm
+    publisher: system.ai
+    release_date: "2026-02-16"
+    endpoint_name: null
+    is_active: true
+
+  - id: claude-opus-4.6
+    name: Claude Opus 4.6
+    model_type: llm
+    publisher: system.ai
+    release_date: "2026-02-06"
+    endpoint_name: null
+    is_active: true
+
+  - id: claude-haiku-4.5
+    name: Claude Haiku 4.5
+    model_type: llm
+    publisher: system.ai
+    release_date: "2025-12-19"
+    endpoint_name: null
+    is_active: true
+
+  - id: claude-opus-4.5
+    name: Claude Opus 4.5
+    model_type: llm
+    publisher: system.ai
+    release_date: "2025-11-24"
+    endpoint_name: null
+    is_active: true
+
+  - id: claude-sonnet-4.5
+    name: Claude Sonnet 4.5
+    model_type: llm
+    publisher: system.ai
+    release_date: "2025-10-03"
+    endpoint_name: null
+    is_active: true
+
+  - id: claude-opus-4.1
+    name: Claude Opus 4.1
+    model_type: llm
+    publisher: system.ai
+    release_date: "2025-09-04"
+    endpoint_name: null
+    is_active: true
+
+  - id: gpt-oss-20b
+    name: GPT OSS 20B
+    model_type: llm
+    publisher: system.ai
+    release_date: "2025-08-03"
+    endpoint_name: null
+    is_active: true
+
+  - id: gpt-oss-120b
+    name: GPT OSS 120B
+    model_type: llm
+    publisher: system.ai
+    release_date: "2025-08-03"
+    endpoint_name: null
+    is_active: true
+
+  - id: gte-large-en
+    name: Gte Large EN
+    model_type: embedding
+    publisher: system.ai
+    release_date: "2023-11-10"
+    endpoint_name: null
+    is_active: true
+

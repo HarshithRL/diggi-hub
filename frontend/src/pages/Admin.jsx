@@ -1,21 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { Search, Trash2, UserPlus } from "lucide-react";
+import { Search, UserPlus } from "lucide-react";
 import { api } from "../api/index.js";
 import TopBar from "../components/TopBar.jsx";
 import UserAvatar from "../components/UserAvatar.jsx";
 import { useUser } from "../context/index.js";
-import { isAdmin, landingFor, landingPath } from "../lib/access.js";
+import { isAdmin, landingPath } from "../lib/access.js";
 import "./admin.css";
 
-const PERMISSIONS = [
-  ["", "No access"],
-  ["view", "View"],
-  ["edit", "Edit"],
-  ["admin", "Admin"],
-];
-
-const EMPTY_FORM = { email: "", name: "", hubAccess: false, modules: {} };
+const EMPTY_FORM = { email: "", name: "" };
 
 function initialsOf(name, email) {
   const parts = (name || email || "?").trim().split(/\s+/).filter(Boolean);
@@ -23,39 +16,10 @@ function initialsOf(name, email) {
   return (parts[0] || "?").slice(0, 2).toUpperCase();
 }
 
-function grantedActiveSlugs(grants, modules) {
-  return modules.filter((m) => m.is_active && grants[m.slug]).map((m) => m.slug);
-}
-
-function LandingBadge({ where, modules }) {
-  if (where === "hub") return <span className="admin-landing admin-landing--hub">Hub</span>;
-  if (where === "contact_admin") {
-    return <span className="admin-landing admin-landing--none" title="Sees “contact your admin”">No access</span>;
-  }
-  const module = modules.find((m) => m.slug === where);
-  return <span className="admin-landing admin-landing--module">{module?.name || where}</span>;
-}
-
-function PermissionSelect({ value, onChange, disabled, label }) {
-  return (
-    <select
-      className={"admin-select" + (value ? " is-granted" : "")}
-      value={value || ""}
-      onChange={(e) => onChange(e.target.value)}
-      disabled={disabled}
-      aria-label={label}
-    >
-      {PERMISSIONS.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
-    </select>
-  );
-}
-
-function AddUserForm({ modules, onCreated }) {
+function AddUserForm({ onCreated }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
-  const where = landingFor(form.hubAccess, grantedActiveSlugs(form.modules, modules));
 
   async function submit(e) {
     e.preventDefault();
@@ -65,8 +29,8 @@ function AddUserForm({ modules, onCreated }) {
       const created = await api.admin.createUser({
         email: form.email,
         name: form.name,
-        hub_access: form.hubAccess,
-        modules: form.modules,
+        modules: [],
+        module_models: {},
       });
       onCreated(created);
       setForm(EMPTY_FORM);
@@ -80,6 +44,7 @@ function AddUserForm({ modules, onCreated }) {
   return (
     <form className="profile-card admin-add" onSubmit={submit}>
       <h2><UserPlus size={18} strokeWidth={2} aria-hidden="true" /> Add a user</h2>
+      <p className="profile-note">New users start with no access (default deny).</p>
       <div className="admin-add-grid">
         <label className="admin-field">
           <span>Email</span>
@@ -102,30 +67,8 @@ function AddUserForm({ modules, onCreated }) {
           />
         </label>
       </div>
-
-      <div className="admin-add-access">
-        <label className="admin-check">
-          <input
-            type="checkbox"
-            checked={form.hubAccess}
-            onChange={(e) => setForm({ ...form, hubAccess: e.target.checked })}
-          />
-          Hub access
-        </label>
-        {modules.map((m) => (
-          <label key={m.slug} className="admin-field admin-field--inline">
-            <span>{m.name}{m.is_active ? "" : " (inactive)"}</span>
-            <PermissionSelect
-              value={form.modules[m.slug]}
-              label={`${m.name} permission`}
-              onChange={(value) => setForm({ ...form, modules: { ...form.modules, [m.slug]: value } })}
-            />
-          </label>
-        ))}
-      </div>
-
       <div className="admin-add-foot">
-        <span className="admin-preview">Lands on <LandingBadge where={where} modules={modules} /></span>
+        <span className="admin-preview">No modules or models until you grant them.</span>
         <button type="submit" className="btn-primary" disabled={busy || !form.email.trim()}>
           {busy ? "Adding…" : "Add user"}
         </button>
@@ -135,102 +78,33 @@ function AddUserForm({ modules, onCreated }) {
   );
 }
 
-function UserRow({ row, modules, me, meUser, onSave, onDelete }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const isMe = row.id === me;
-
-  async function save(patch) {
-    setBusy(true);
-    setError("");
-    try {
-      await onSave(row, patch);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function remove() {
-    const ok = window.confirm(
-      `Remove ${row.email}?\n\nThey lose hub access and every module grant. ` +
-      "If they open the app again they come back as a new user with no access.",
-    );
-    if (!ok) return;
-    setBusy(true);
-    setError("");
-    try {
-      await onDelete(row);
-    } catch (err) {
-      setError(err.message);
-      setBusy(false);
-    }
-  }
-
-  const avatarUser = isMe ? meUser : { initials: initialsOf(row.name, row.email) };
-
-  return (
-    <tr className={busy ? "is-busy" : ""}>
-      <th scope="row" className="admin-user">
-        <UserAvatar user={avatarUser} size={34} />
-        <span className="admin-user-meta">
-          <strong>
-            {row.name}
-            {isMe ? <span className="profile-pill">You</span> : null}
-          </strong>
-          <small>{row.email}</small>
-          {error ? <small className="admin-error" role="alert">{error}</small> : null}
-        </span>
-      </th>
-      <td>
-        <label className="admin-check admin-check--cell">
-          <input
-            type="checkbox"
-            checked={row.hub_access}
-            disabled={busy}
-            onChange={(e) => save({ hub_access: e.target.checked })}
-            aria-label={`Hub access for ${row.email}`}
-          />
-        </label>
-      </td>
-      {modules.map((m) => (
-        <td key={m.slug}>
-          <PermissionSelect
-            value={row.modules[m.slug]}
-            disabled={busy}
-            label={`${m.name} permission for ${row.email}`}
-            onChange={(value) => save({ modules: { ...row.modules, [m.slug]: value } })}
-          />
-        </td>
-      ))}
-      <td><LandingBadge where={row.landing} modules={modules} /></td>
-      <td className="admin-actions">
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={remove}
-          disabled={busy || isMe}
-          title={isMe ? "You can't remove yourself" : `Remove ${row.email}`}
-          aria-label={`Remove ${row.email}`}
-        >
-          <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-        </button>
-      </td>
-    </tr>
-  );
-}
-
 export default function Admin() {
   const { user, refreshUser } = useUser();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [q, setQ] = useState("");
+  const [selectedId, setSelectedId] = useState(null);
+  const [selectedModuleId, setSelectedModuleId] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const allowed = isAdmin(user);
 
   const load = useCallback(() => {
     api.admin.users()
-      .then((d) => { setData(d); setError(""); })
+      .then((d) => {
+        setData(d);
+        setError("");
+        setSelectedId((prev) => {
+          if (prev && d.users.some((u) => u.id === prev)) return prev;
+          return d.me || d.users[0]?.id || null;
+        });
+        setSelectedModuleId((prev) => {
+          const modules = d.modules || [];
+          if (prev && modules.some((m) => m.id === prev)) return prev;
+          const active = modules.find((m) => m.is_active) || modules[0];
+          return active?.id || null;
+        });
+      })
       .catch((err) => setError(err.message));
   }, []);
 
@@ -242,35 +116,133 @@ export default function Admin() {
     const all = data?.users || [];
     const needle = q.trim().toLowerCase();
     if (!needle) return all;
-    return all.filter((u) => u.email.includes(needle) || u.name.toLowerCase().includes(needle));
+    return all.filter(
+      (u) => u.email.includes(needle) || (u.name || "").toLowerCase().includes(needle),
+    );
   }, [data, q]);
+
+  const selected = useMemo(
+    () => (data?.users || []).find((u) => u.id === selectedId) || null,
+    [data, selectedId],
+  );
+
+  const modules = data?.modules || [];
+  const models = data?.models || [];
+  const moduleModels = data?.module_models || {};
+  const selectedModule = modules.find((m) => m.id === selectedModuleId) || null;
+
+  const userModuleSet = useMemo(
+    () => new Set(selected?.modules || []),
+    [selected],
+  );
+  const userModelSet = useMemo(
+    () => new Set((selected?.module_models || {})[selectedModuleId] || []),
+    [selected, selectedModuleId],
+  );
+  const moduleAllowSet = useMemo(
+    () => new Set(moduleModels[selectedModuleId] || []),
+    [moduleModels, selectedModuleId],
+  );
+
+  const accessibleCount = selected?.modules?.length || 0;
+  const permittedInModule = (selected?.module_models || {})[selectedModuleId]?.length || 0;
 
   if (!allowed) return <Navigate to="/" replace />;
 
-  const modules = data?.modules || [];
   const backTo = landingPath(user);
 
-  function replaceRow(saved) {
-    setData((d) => ({ ...d, users: d.users.map((u) => (u.id === saved.id ? saved : u)) }));
+  function replaceUser(saved) {
+    setData((d) => ({
+      ...d,
+      users: d.users.map((u) => (u.id === saved.id ? saved : u)),
+    }));
   }
 
-  async function saveRow(row, patch) {
-    const saved = await api.admin.updateUser(row.id, patch);
-    replaceRow(saved);
-    if (row.id === data.me) await refreshUser();
+  async function persistUser(patch) {
+    if (!selected) return;
+    setBusy(true);
+    setSaveError("");
+    try {
+      const saved = await api.admin.updateUser(selected.id, patch);
+      replaceUser(saved);
+      if (selected.id === data.me) await refreshUser();
+    } catch (err) {
+      setSaveError(err.message);
+      load();
+    } finally {
+      setBusy(false);
+    }
   }
 
-  async function deleteRow(row) {
-    await api.admin.deleteUser(row.id);
-    setData((d) => ({ ...d, users: d.users.filter((u) => u.id !== row.id) }));
+  async function toggleModule(moduleId, granted) {
+    if (!selected) return;
+    const nextModules = granted
+      ? [...new Set([...(selected.modules || []), moduleId])]
+      : (selected.modules || []).filter((id) => id !== moduleId);
+    const nextModels = { ...(selected.module_models || {}) };
+    if (!granted) delete nextModels[moduleId];
+    await persistUser({ modules: nextModules, module_models: nextModels });
+  }
+
+  async function toggleModuleModel(modelId, allowedForModule) {
+    if (!selectedModuleId) return;
+    setBusy(true);
+    setSaveError("");
+    try {
+      const current = new Set(moduleModels[selectedModuleId] || []);
+      if (allowedForModule) current.add(modelId);
+      else current.delete(modelId);
+      const result = await api.admin.setModuleModels(selectedModuleId, [...current].sort());
+      setData((d) => ({
+        ...d,
+        module_models: {
+          ...d.module_models,
+          [selectedModuleId]: result.model_ids,
+        },
+        users: d.users.map((u) => {
+          const um = { ...(u.module_models || {}) };
+          if (um[selectedModuleId]) {
+            um[selectedModuleId] = um[selectedModuleId].filter((id) => current.has(id));
+            if (!um[selectedModuleId].length) delete um[selectedModuleId];
+          }
+          return { ...u, module_models: um };
+        }),
+      }));
+    } catch (err) {
+      setSaveError(err.message);
+      load();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleUserModel(modelId, granted) {
+    if (!selected || !selectedModuleId) return;
+    if (!userModuleSet.has(selectedModuleId)) return;
+    if (!moduleAllowSet.has(modelId) && granted) return;
+    const nextModels = { ...(selected.module_models || {}) };
+    const set = new Set(nextModels[selectedModuleId] || []);
+    if (granted) set.add(modelId);
+    else set.delete(modelId);
+    if (set.size) nextModels[selectedModuleId] = [...set].sort();
+    else delete nextModels[selectedModuleId];
+    await persistUser({
+      modules: selected.modules || [],
+      module_models: nextModels,
+    });
   }
 
   function addRow(created) {
     setData((d) => ({
       ...d,
-      users: [...d.users, created].sort((a, b) => a.name.localeCompare(b.name)),
+      users: [...d.users, created].sort((a, b) =>
+        (a.name || "").localeCompare(b.name || ""),
+      ),
     }));
+    setSelectedId(created.id);
   }
+
+  const llmModels = models.filter((m) => m.model_type === "llm");
 
   return (
     <div className="page hub admin-page">
@@ -282,61 +254,200 @@ export default function Admin() {
 
       <main className="hub-main admin-main">
         <header className="admin-head">
-          <h1>Users and access</h1>
+          <h1>Access management</h1>
           <p className="profile-note">
-            Hub access or two or more modules: the user lands on the hub. One module and no hub
-            access: they go straight into that module. Neither: they see “contact your admin”.
+            YAML registers modules and models. This console controls who can use them.
+            Default deny — grants are explicit.
           </p>
         </header>
 
         {error ? (
-          <div className="banner-error" role="alert"><strong>Couldn't load users.</strong> {error}</div>
+          <div className="banner-error" role="alert">
+            <strong>Couldn&apos;t load access data.</strong> {error}
+          </div>
         ) : null}
 
-        {data ? <AddUserForm modules={modules} onCreated={addRow} /> : null}
+        {data ? <AddUserForm onCreated={addRow} /> : null}
 
-        <section className="profile-card admin-users" aria-label="Users">
+        <section className="profile-card admin-access" aria-label="Access management">
           <div className="admin-users-head">
-            <h2>Users <span className="profile-pill">{data?.users.length ?? "…"}</span></h2>
+            <h2>Select user</h2>
             <label className="search admin-search">
               <Search size={16} strokeWidth={2} aria-hidden="true" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find by name or email" aria-label="Find users" />
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Find by name or email"
+                aria-label="Find users"
+              />
             </label>
           </div>
-          <p className="profile-note">Changes save as soon as you make them.</p>
 
           {!data && !error ? <div className="tile skeleton admin-skeleton" /> : null}
 
           {data ? (
-            <div className="admin-table-wrap">
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th scope="col">User</th>
-                    <th scope="col">Hub</th>
-                    {modules.map((m) => <th scope="col" key={m.slug}>{m.name}</th>)}
-                    <th scope="col">Lands on</th>
-                    <th scope="col"><span className="sr-only">Remove</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {users.map((row) => (
-                    <UserRow
+            <>
+              <div className="admin-user-picker" role="listbox" aria-label="Users">
+                {users.map((row) => {
+                  const active = row.id === selectedId;
+                  const avatarUser =
+                    row.id === data.me
+                      ? user
+                      : { initials: initialsOf(row.name, row.email) };
+                  return (
+                    <button
                       key={row.id}
-                      row={row}
-                      modules={modules}
-                      me={data.me}
-                      meUser={user}
-                      onSave={saveRow}
-                      onDelete={deleteRow}
-                    />
-                  ))}
-                  {users.length === 0 ? (
-                    <tr><td colSpan={modules.length + 4} className="admin-empty">No users match “{q}”.</td></tr>
-                  ) : null}
-                </tbody>
-              </table>
-            </div>
+                      type="button"
+                      role="option"
+                      aria-selected={active}
+                      className={"admin-user-chip" + (active ? " is-selected" : "")}
+                      onClick={() => setSelectedId(row.id)}
+                    >
+                      <UserAvatar user={avatarUser} size={28} />
+                      <span className="admin-user-meta">
+                        <strong>
+                          {row.name}
+                          {row.id === data.me ? <span className="profile-pill">You</span> : null}
+                          {row.is_admin ? <span className="profile-pill">Admin</span> : null}
+                        </strong>
+                        <small>{row.email}</small>
+                      </span>
+                    </button>
+                  );
+                })}
+                {users.length === 0 ? (
+                  <p className="admin-empty">No users match “{q}”.</p>
+                ) : null}
+              </div>
+
+              {selected ? (
+                <div className={"admin-access-grid" + (busy ? " is-busy" : "")}>
+                  <div className="admin-panel">
+                    <h3>Module access</h3>
+                    <ul className="admin-module-list">
+                      {modules.map((m) => {
+                        const granted = userModuleSet.has(m.id);
+                        return (
+                          <li key={m.id}>
+                            <button
+                              type="button"
+                              className={
+                                "admin-module-card" +
+                                (m.id === selectedModuleId ? " is-selected" : "") +
+                                (granted ? " is-granted" : "")
+                              }
+                              onClick={() => setSelectedModuleId(m.id)}
+                            >
+                              <label
+                                className="admin-check"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={granted}
+                                  disabled={busy || !m.is_active}
+                                  onChange={(e) => toggleModule(m.id, e.target.checked)}
+                                  aria-label={`Module access to ${m.name}`}
+                                />
+                              </label>
+                              <span>
+                                <strong>{m.name}</strong>
+                                <small>
+                                  {m.id}
+                                  {m.is_active ? "" : " · inactive"}
+                                </small>
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <div className="admin-stat">
+                      <span className="admin-stat-label">Accessible modules</span>
+                      <strong className="admin-stat-value">
+                        {accessibleCount} / {modules.filter((m) => m.is_active).length || modules.length}
+                      </strong>
+                    </div>
+                  </div>
+
+                  <div className="admin-panel">
+                    <h3>
+                      Model permissions
+                      {selectedModule ? <span className="profile-pill">{selectedModule.name}</span> : null}
+                    </h3>
+                    {!selectedModule ? (
+                      <p className="profile-note">Select a module.</p>
+                    ) : (
+                      <>
+                        <div className="admin-table-wrap">
+                          <table className="admin-table">
+                            <thead>
+                              <tr>
+                                <th scope="col">Model</th>
+                                <th scope="col">Module</th>
+                                <th scope="col">User</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {llmModels.map((model) => {
+                                const inModule = moduleAllowSet.has(model.id);
+                                const inUser = userModelSet.has(model.id);
+                                const userCanToggle =
+                                  userModuleSet.has(selectedModuleId) && inModule;
+                                return (
+                                  <tr key={model.id}>
+                                    <th scope="row">
+                                      <span className="admin-model-name">{model.name}</span>
+                                      {!model.is_active ? (
+                                        <small className="admin-muted"> inactive</small>
+                                      ) : null}
+                                    </th>
+                                    <td>
+                                      <label className="admin-check admin-check--cell">
+                                        <input
+                                          type="checkbox"
+                                          checked={inModule}
+                                          disabled={busy || !model.is_active}
+                                          onChange={(e) =>
+                                            toggleModuleModel(model.id, e.target.checked)
+                                          }
+                                          aria-label={`${model.name} allowed in ${selectedModule.name}`}
+                                        />
+                                      </label>
+                                    </td>
+                                    <td>
+                                      <label className="admin-check admin-check--cell">
+                                        <input
+                                          type="checkbox"
+                                          checked={inUser}
+                                          disabled={busy || !userCanToggle || !model.is_active}
+                                          onChange={(e) =>
+                                            toggleUserModel(model.id, e.target.checked)
+                                          }
+                                          aria-label={`${model.name} for ${selected.email}`}
+                                        />
+                                      </label>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                        <div className="admin-stat">
+                          <span className="admin-stat-label">
+                            Permitted models in selected module
+                          </span>
+                          <strong className="admin-stat-value">{permittedInModule}</strong>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ) : null}
+
+              {saveError ? <p className="admin-error" role="alert">{saveError}</p> : null}
+            </>
           ) : null}
         </section>
       </main>

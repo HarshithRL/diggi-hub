@@ -78,9 +78,18 @@ export function chatReducer(state, action) {
           return patchAssistant(state, action.id, () => ({ sources: e.items }));
         case "followups":
           return patchAssistant(state, action.id, () => ({ followUps: e.items }));
+        case "interrupt":
+          return {
+            ...patchAssistant(state, action.id, (m) => ({
+              status: "done",
+              steps: finishedSteps(m.steps),
+              interrupt: e,
+            })),
+            streamingId: null,
+          };
         case "done":
           return {
-            ...patchAssistant(state, action.id, (m) => ({ status: "done", steps: finishedSteps(m.steps) })),
+            ...patchAssistant(state, action.id, (m) => ({ status: "done", steps: finishedSteps(m.steps), interrupt: null })),
             streamingId: null,
           };
         case "error":
@@ -125,6 +134,28 @@ export function chatReducer(state, action) {
 
     case "clear":
       return initialChat;
+
+    case "local-note":
+      return {
+        ...state,
+        messages: [
+          ...state.messages,
+          {
+            id: action.id,
+            role: "assistant",
+            text: action.text,
+            createdAt: action.now,
+            status: "done",
+            steps: [],
+            thoughtSeconds: null,
+            sources: [],
+            table: null,
+            followUps: [],
+            error: null,
+            local: true,
+          },
+        ],
+      };
 
     default:
       return state;

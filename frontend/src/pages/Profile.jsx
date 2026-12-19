@@ -2,13 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   BarChart3,
+  ChevronRight,
   CircleUser,
   Layers,
   Lock,
   MemoryStick,
   Plug,
   Settings2,
-  ShieldCheck,
   Sparkles,
   X,
 } from "lucide-react";
@@ -18,26 +18,15 @@ import ModuleIcon from "../components/ModuleIcon.jsx";
 import UserAvatar from "../components/UserAvatar.jsx";
 import ThemeToggle from "../components/theme/ThemeToggle.jsx";
 import { writeStoredModelAlias } from "../lib/chatSession.js";
-import { DatabricksIcon, MicrosoftIcon, OutlookIcon, SharePointIcon } from "../assets/connectors/index.js";
-import {
-  MS_CONNECTOR_IDS,
-  MS_LOGIN_PATH,
-  activateMsConnectors,
-  connectorUsable,
-  msBadgeText,
-  msStatusText,
-  readMsReturn,
-  spBadgeText,
-  spStatusText,
-} from "../lib/msConnection.js";
+import { DatabricksIcon, MicrosoftIcon } from "../assets/connectors/index.js";
 import { useUser } from "../context/index.js";
 import { log } from "../lib/log.js";
 import { formatCount, formatPeriod, usageBars as toUsageBars } from "../lib/usage.js";
 import { isAdmin, landingPath, seesHub } from "../lib/access.js";
 
 const MODULE_HOME = {
-  aladdin: "/aladdin",
   "aladdin-v2": "/aladdin-v2",
+  "retail-ai": "/retail-ai",
 };
 
 const NAV = [
@@ -53,21 +42,18 @@ const NAV = [
 const CONNECTORS = [
   {
     id: "databricks_lakehouse",
-    name: "Databricks lakehouse",
-    description: "Catalogs, tables, and SQL warehouses in your workspace.",
+    name: "Databricks",
+    badge: "Default",
+    description: "Workspace, data, compute and AI assets.",
     Icon: DatabricksIcon,
+    to: "/connectors/databricks",
   },
   {
-    id: "outlook",
-    name: "Outlook",
-    description: "Mail and calendar context for the assistant when you allow it.",
-    Icon: OutlookIcon,
-  },
-  {
-    id: "sharepoint",
-    name: "SharePoint",
-    description: "Sites, libraries, and documents your team already uses.",
-    Icon: SharePointIcon,
+    id: "ms_office",
+    name: "MS Office",
+    description: "Outlook, SharePoint and Microsoft 365.",
+    Icon: MicrosoftIcon,
+    to: "/connectors/ms-office",
   },
 ];
 
@@ -78,11 +64,11 @@ function connectorStorageKey(email) {
 function loadConnectorSelection(email) {
   try {
     const raw = localStorage.getItem(connectorStorageKey(email));
-    if (!raw) return { outlook: true };
+    if (!raw) return { ms_office: false };
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? parsed : { outlook: true };
+    return parsed && typeof parsed === "object" ? parsed : { ms_office: false };
   } catch {
-    return { outlook: true };
+    return { ms_office: false };
   }
 }
 
@@ -108,7 +94,10 @@ function Switch({ checked, onChange, label: ariaLabel, disabled = false }) {
       aria-checked={checked}
       aria-label={ariaLabel}
       disabled={disabled}
-      onClick={() => onChange(!checked)}
+      onClick={(e) => {
+        e.stopPropagation();
+        onChange(!checked);
+      }}
     >
       <span className="profile-switch-knob" />
     </button>
@@ -143,15 +132,11 @@ export default function Profile() {
   const location = useLocation();
   const navigate = useNavigate();
   const backTo = location.state?.from || landingPath(user);
-  const modules = user?.modules || [];
+  const modules = (user?.modules || []).filter((m) => m.slug !== "aladdin");
 
   const [activeNav, setActiveNav] = useState("profile");
   const [connectors, setConnectors] = useState(() => loadConnectorSelection(user?.email));
-  const [msStatus, setMsStatus] = useState({ state: "loading", account: null });
-  const [spStatus, setSpStatus] = useState({ state: "loading", sites: [] });
   const [usage, setUsage] = useState({ state: "loading", data: null });
-  const [msNotice, setMsNotice] = useState(null);
-  const [msBusy, setMsBusy] = useState(false);
   const [memory, setMemory] = useState({ enabled: false, items: [] });
   const [models, setModels] = useState([]);
   const [defaultModel, setDefaultModel] = useState(user?.preferredModel || "haiku");
@@ -176,32 +161,6 @@ export default function Profile() {
       /* ignore */
     }
   }, [connectors, user?.email]);
-
-  useEffect(() => {
-    if (!user?.email) return undefined;
-    let cancelled = false;
-    api.msStatus()
-      .then((data) => { if (!cancelled) setMsStatus(data); })
-      .catch((err) => {
-        if (cancelled) return;
-        log.warn("ms_status_failed", err, { op: "ms_status" });
-        setMsStatus({ state: "error", account: null });
-      });
-    return () => { cancelled = true; };
-  }, [user?.email]);
-
-  useEffect(() => {
-    if (!user?.email) return undefined;
-    let cancelled = false;
-    api.spStatus()
-      .then((data) => { if (!cancelled) setSpStatus(data); })
-      .catch((err) => {
-        if (cancelled) return;
-        log.warn("sp_status_failed", err, { op: "sp_status" });
-        setSpStatus({ state: "error", sites: [] });
-      });
-    return () => { cancelled = true; };
-  }, [user?.email]);
 
   useEffect(() => {
     if (!user?.email) return undefined;
@@ -231,16 +190,6 @@ export default function Profile() {
       });
     return () => { cancelled = true; };
   }, [user?.email]);
-
-  // Back from /api/connectors/microsoft/callback: show the outcome, switch the connectors on, clean the URL.
-  useEffect(() => {
-    if (!user?.email) return;
-    const outcome = readMsReturn(location.search);
-    if (!outcome) return;
-    setMsNotice(outcome);
-    if (outcome.ok) setConnectors((current) => activateMsConnectors(current));
-    navigate(location.pathname, { replace: true, state: location.state });
-  }, [user?.email, location.search]);
 
   useEffect(() => {
     if (user?.preferredModel) setDefaultModel(user.preferredModel);
@@ -332,24 +281,6 @@ export default function Profile() {
 
   function toggleConnector(id) {
     setConnectors((current) => ({ ...current, [id]: !current[id] }));
-  }
-
-  const msSignedIn = connectorUsable("outlook", msStatus);
-  const spConnector = CONNECTORS.find(({ id }) => id === "sharepoint");
-  const spUsable = connectorUsable("sharepoint", msStatus, spStatus);
-  const spOn = spUsable && Boolean(connectors.sharepoint);
-
-  function signInMicrosoft() {
-    setMsBusy(true);
-    window.location.assign(MS_LOGIN_PATH);
-  }
-
-  function disconnectMicrosoft() {
-    setMsBusy(true);
-    api.msDisconnect()
-      .then((data) => { setMsStatus(data); setMsNotice(null); })
-      .catch((err) => setMsNotice({ ok: false, message: err.message }))
-      .finally(() => setMsBusy(false));
   }
 
   function removeMemory(id) {
@@ -497,107 +428,55 @@ export default function Profile() {
                   Choose which systems the assistant may use. Switches are stored on this device.
                 </p>
               </div>
+              <Link
+                to="/connectors/databricks"
+                state={{ from: "/profile" }}
+                className="profile-link-btn"
+              >
+                Manage connectors →
+              </Link>
             </div>
-            {msNotice ? (
-              <p className={"profile-ms-notice" + (msNotice.ok ? "" : " is-error")} role="status">{msNotice.message}</p>
-            ) : null}
             <ul className="profile-connectors">
-              {CONNECTORS.filter(({ id }) => !MS_CONNECTOR_IDS.includes(id) && id !== "sharepoint").map(({ id, name, description, Icon }) => {
-                const on = Boolean(connectors[id]);
+              {CONNECTORS.map(({ id, name, badge, description, Icon, to }) => {
+                const isMsOffice = id === "ms_office";
+                const on = isMsOffice ? false : Boolean(connectors[id]);
+                const openConnector = () => navigate(to, { state: { from: "/profile" } });
                 return (
-                  <li key={id} className="profile-connector-row">
+                  <li
+                    key={id}
+                    className="profile-connector-row is-clickable"
+                    role="link"
+                    tabIndex={0}
+                    onClick={openConnector}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        openConnector();
+                      }
+                    }}
+                  >
                     <span className="profile-connector-icon profile-connector-icon--brand" aria-hidden="true">
                       <Icon size={28} />
                     </span>
                     <span className="profile-connector-copy">
-                      <strong>{name}</strong>
+                      <span className="profile-ms-title">
+                        <strong>{name}</strong>
+                        {badge ? <span className="profile-connector-default">{badge}</span> : null}
+                      </span>
                       <small>{description}</small>
                     </span>
-                    <Switch
-                      checked={on}
-                      onChange={() => toggleConnector(id)}
-                      label={`Toggle ${name}`}
-                    />
+                    <ChevronRight size={16} className="profile-connector-chevron" aria-hidden="true" />
+                    {isMsOffice ? (
+                      <Switch
+                        checked={on}
+                        disabled
+                        onChange={() => toggleConnector(id)}
+                        label={`Toggle ${name}`}
+                      />
+                    ) : null}
                   </li>
                 );
               })}
-              <li className="profile-ms-group is-locked">
-                <LockedTag>URL to be registered in Azure AD</LockedTag>
-                <Locked className="profile-ms-locked">
-                <div className="profile-connector-row profile-ms-head">
-                  <span className="profile-connector-icon profile-connector-icon--brand" aria-hidden="true">
-                    <MicrosoftIcon size={28} />
-                  </span>
-                  <span className="profile-connector-copy">
-                    <span className="profile-ms-title">
-                      <strong>Microsoft 365</strong>
-                      <span className={"profile-ms-badge" + (msSignedIn ? " is-on" : "")}>{msBadgeText(msStatus)}</span>
-                    </span>
-                    <small>{msStatusText(msStatus)}</small>
-                  </span>
-                  {msSignedIn ? (
-                    <button type="button" className="profile-ms-button" disabled={msBusy} onClick={disconnectMicrosoft}>
-                      Disconnect
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="profile-ms-button is-primary"
-                      disabled={msBusy || msStatus.state === "loading"}
-                      onClick={signInMicrosoft}
-                    >
-                      Sign in with Microsoft <span aria-hidden="true">→</span>
-                    </button>
-                  )}
-                </div>
-                <ul className="profile-connectors profile-ms-children">
-                  {CONNECTORS.filter(({ id }) => MS_CONNECTOR_IDS.includes(id)).map(({ id, name, description, Icon }) => {
-                    const usable = connectorUsable(id, msStatus);
-                    const on = usable && Boolean(connectors[id]);
-                    return (
-                      <li key={id} className="profile-connector-row">
-                        <span className="profile-connector-icon profile-connector-icon--brand" aria-hidden="true">
-                          <Icon size={28} />
-                        </span>
-                        <span className="profile-connector-copy">
-                          <strong>{name}</strong>
-                          <small>{description}</small>
-                        </span>
-                        {!usable ? <Lock size={14} className="profile-connector-lock" aria-hidden="true" /> : null}
-                        <Switch
-                          checked={on}
-                          disabled={!usable}
-                          onChange={() => toggleConnector(id)}
-                          label={`Toggle ${name}`}
-                        />
-                      </li>
-                    );
-                  })}
-                  <li className="profile-connector-row">
-                    <span className="profile-connector-icon profile-connector-icon--brand" aria-hidden="true">
-                      <SharePointIcon size={28} />
-                    </span>
-                    <span className="profile-connector-copy">
-                      <span className="profile-ms-title">
-                        <strong>{spConnector.name}</strong>
-                        <span className={"profile-ms-badge" + (spUsable ? " is-on" : "")}>{spBadgeText(spStatus)}</span>
-                      </span>
-                      <small>{spStatusText(spStatus)}</small>
-                    </span>
-                    {!spUsable ? <Lock size={14} className="profile-connector-lock" aria-hidden="true" /> : null}
-                    <Switch
-                      checked={spOn}
-                      disabled={!spUsable}
-                      onChange={() => toggleConnector("sharepoint")}
-                      label={`Toggle ${spConnector.name}`}
-                    />
-                  </li>
-                </ul>
-                <p className="profile-ms-footnote">
-                  <ShieldCheck size={14} aria-hidden="true" /> Secure sign-in with your work account
-                </p>
-                </Locked>
-              </li>
             </ul>
           </section>
 

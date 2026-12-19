@@ -67,35 +67,36 @@ export default function HistorySidebar({ sidebar, handlers, collapsed = false, o
       </div>
 
       <div className="ax-side-scroll">
-        <div className="ax-section-head">
-          <h2>Projects</h2>
-          <IconButton label="New project" disabled title="Not in this mock">
-            <Icon name="plus" size={16} />
-          </IconButton>
-        </div>
-        {projects.map((p) => (
-          <div key={p.id} className="ax-project">
-            <button
-              type="button"
-              className="ax-item"
-              aria-expanded={p.open}
-              onClick={() => handlers.onToggleProject(p.id)}
-            >
-              <Icon name="folder" />
-              <span className="ax-grow ax-clip">{p.name}</span>
-              <span className={"ax-chev" + (p.open ? " is-open" : "")} aria-hidden="true">
-                <Icon name="chevronRight" size={14} />
-              </span>
-            </button>
-            {p.open && (
-              <div className="ax-project-chats">
-                {p.chats.map((c) => (
-                  <ChatItem key={c.id} chat={c} onPick={handlers.onSelectChat} />
-                ))}
+        {projects.length > 0 && (
+          <>
+            <div className="ax-section-head">
+              <h2>Projects</h2>
+            </div>
+            {projects.map((p) => (
+              <div key={p.id} className="ax-project">
+                <button
+                  type="button"
+                  className="ax-item"
+                  aria-expanded={p.open}
+                  onClick={() => handlers.onToggleProject(p.id)}
+                >
+                  <Icon name="folder" />
+                  <span className="ax-grow ax-clip">{p.name}</span>
+                  <span className={"ax-chev" + (p.open ? " is-open" : "")} aria-hidden="true">
+                    <Icon name="chevronRight" size={14} />
+                  </span>
+                </button>
+                {p.open && (
+                  <div className="ax-project-chats">
+                    {p.chats.map((c) => (
+                      <ChatItem key={c.id} chat={c} onPick={handlers.onSelectChat} />
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-        ))}
+            ))}
+          </>
+        )}
 
         <h2 className="ax-recents-head">Recents</h2>
         {recents.map((g) => (

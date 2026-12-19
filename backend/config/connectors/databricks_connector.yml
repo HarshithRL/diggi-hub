@@ -1,0 +1,76 @@
+connector: databricks
+label: Databricks
+workspace_details: true
+
+categories:
+  - key: catalog
+    label: Catalog
+    enabled: true
+    discovery: catalogs
+    children:
+      - key: schemas
+        label: Schemas
+        enabled: true
+        discovery: schemas
+        parent_fields: [catalog_name]
+        children:
+          - key: functions
+            label: Functions
+            enabled: true
+            discovery: functions
+            parent_fields: [catalog_name, schema_name]
+          - key: tables
+            label: Tables
+            enabled: true
+            discovery: tables
+            parent_fields: [catalog_name, schema_name]
+          - key: volumes
+            label: Volumes
+            enabled: true
+            discovery: volumes
+            parent_fields: [catalog_name, schema_name]
+          - key: models
+            label: Models
+            enabled: true
+            discovery: models
+            parent_fields: [catalog_name, schema_name]
+          - key: metric_views
+            label: Metric Views
+            enabled: true
+            discovery: metric_views
+            parent_fields: [catalog_name, schema_name]
+
+  - key: ai_stack
+    label: AI Stack
+    enabled: true
+    children:
+      - key: genie
+        label: Genie Agent
+        enabled: true
+        discovery: genie_spaces
+        filter: owner_or_can_use
+      - key: ai_search
+        label: AI Search
+        enabled: true
+        discovery: ai_search
+        filter: owner_or_can_use
+      - key: agents
+        label: Agents
+        enabled: true
+        discovery: agents
+        filter: owner_or_can_use
+
+  - key: workforce
+    label: Workforce
+    enabled: true
+    children:
+      - key: workspace
+        label: Workspace
+        enabled: true
+        discovery: workspace
+        filter: current_user
+      - key: pipelines_jobs
+        label: Pipelines & Jobs
+        enabled: true
+        discovery: pipelines_jobs
+        filter: owner_or_can_run

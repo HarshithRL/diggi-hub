@@ -1,114 +1,148 @@
-from flask import Flask, Response, abort, jsonify, request, send_from_directory, stream_with_context
-import os
-from datetime import datetime, timezone
+"""Flask Hub API: YAML-driven auth/profile catalog; access + avatars in Postgres."""
 
-from profile import (
-    Default_Model,
-    Theme,
+from __future__ import annotations
+
+import mimetypes
+import os
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+from flask import Flask, Response, jsonify, request, send_from_directory, stream_with_context
+
+# Ensure backend/ is importable when launched as `python backend/app.py` from the repo root.
+_BACKEND = Path(__file__).resolve().parent
+_ROOT = _BACKEND.parent
+for _p in (
+    _BACKEND,
+    _ROOT,
+    _ROOT / "packages" / "platform-databricks" / "src",
+    _ROOT / "packages" / "platform-database" / "src",
+    _ROOT / "packages" / "platform-models" / "src",
+    _ROOT / "packages" / "authorization" / "src",
+):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
+
+from auth import AuthError, identity_from_request  # noqa: E402
+from config import apply_local_auth_defaults, load_app  # noqa: E402
+from db.users import (  # noqa: E402
+    ProfilePicError,
+    clear_profile_picture,
+    get_or_create_user,
+    get_profile_picture,
+    is_admin_email,
+    set_profile_picture,
+)
+from platform_database import DatabaseConfigError  # noqa: E402
+from profile import (  # noqa: E402
+    avatar_config,
+    default_model,
+    default_theme,
+    hub_categories,
+    hub_greeting,
     memory_payload,
     models_payload,
+    modules_catalog,
+    modules_grant,
     ms_status_payload,
     profile_payload,
     sp_status_payload,
     usage_payload,
 )
-from hub import hub_categories, hub_greeting, modules_catalog
-from chat import (
-    get_conversation as chat_get_conversation,
-    get_module as chat_get_module,
-    list_conversations as chat_list_conversations,
-    stream_demo_reply,
-)
-from modules import get_dashboard, get_dashboard_page
+from routes.admin import bp as admin_bp  # noqa: E402
+from routes.connectors import bp as connectors_bp  # noqa: E402
+from modules.retail_ai.routes import bp as retail_ai_bp  # noqa: E402
+import agent_proxy  # noqa: E402
+from db.authorization import user_has_module  # noqa: E402
 
-import agent_proxy
-
-from auth import AuthError, identity_from_request
-from platform_databricks import identity_fields
-from db.store import (
-    ProfilePicError,
-    check_db,
-    clear_profile_picture,
-    get_or_create_user,
-    get_profile_picture,
-    granted_modules,
-    set_profile_picture,
-)
-from db import admin as admin_store
-from access import is_admin, landing, landing_path
-
-# No Flask static route: at "/" it would shadow the SPA catch-all in serve() and 404 every
-# client route on refresh. serve() handles both.
-FRONTEND_DIST = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "frontend", "dist"))
+# No Flask static route: at "/" it would shadow the SPA catch-all in serve().
 app = Flask(__name__, static_folder=None)
+app.register_blueprint(admin_bp)
+app.register_blueprint(connectors_bp)
+app.register_blueprint(retail_ai_bp)
 
-# Preferences and memory are still demo state. Identity, access and avatars come from Postgres.
+_APP_CFG = load_app()
+_FRONTEND_DIST = (_ROOT / str(_APP_CFG.get("frontend_dist") or "frontend/dist")).resolve()
+
+# Preferences and memory are process-local. Identity comes from Databricks.
 _STATE = {
-    "preferred_mode": Theme,
-    "preferred_model": Default_Model,
+    "preferred_mode": default_theme(),
+    "preferred_model": default_model(),
     "memory": memory_payload(),
 }
-MODULES = modules_catalog()
-CATEGORIES = hub_categories(MODULES)
 
 
-def _current_user():
-    """(identity, user_row, granted_module_rows) for this request, or an error response.
-
-    The user row is created with no access on first sight of an email.
-    """
+def _current_identity():
+    """Identity dict for this request, or a 401 response."""
     try:
-        identity = identity_from_request(request)
+        return identity_from_request(request)
     except AuthError as exc:
         response = jsonify({"error": str(exc)})
         response.status_code = 401
         return response
-    user = get_or_create_user(identity["email"], identity["display_name"])
-    return identity, user, granted_modules(user["id"])
 
 
-def _granted_slugs(rows):
-    return {row["slug"] for row in rows}
+def _ephemeral_user(identity) -> dict:
+    """Identity-only user when the control-plane database is not configured.
 
-
-def _me_payload(identity, user, rows):
-    initials_source = {"display_name": user["name"], "email": user["email"]}
-    fields = identity_fields(initials_source)
-    modules = [
-        {"slug": r["slug"], "name": r["name"], "icon": r["icon"], "permission": r["permission"]}
-        for r in rows
-    ]
-    no_access = not user["hub_access"] and not rows
-    slugs = [r["slug"] for r in rows]
+    Diggi Hak has no Lakebase. Local demos still persist through ``.pgsql``.
+    """
+    email = (identity.get("email") or "").strip().lower()
     return {
-        **profile_payload(identity),
-        **fields,
-        "preferred_mode": _STATE["preferred_mode"],
-        "preferred_model": _STATE["preferred_model"],
-        "hub": user["hub_access"],
-        "hub_access": user["hub_access"],
-        "default_module_id": user["default_module_id"],
-        "contact_admin": no_access,
-        "landing": landing(user["hub_access"], slugs),
-        "landing_path": landing_path(user["hub_access"], slugs),
-        "is_admin": is_admin(user["email"]),
-        "has_profile_image": user["has_profile_image"],
-        "profile_image_url": "/api/me/avatar" if user["has_profile_image"] else None,
-        "modules": modules,
+        "id": email or "anonymous",
+        "email": email,
+        "name": identity.get("display_name") or email,
+        "role": "admin" if is_admin_email(email) else "user",
+        "is_active": True,
+        "has_profile_image": False,
     }
+
+
+def _ensure_user(identity) -> dict:
+    email = (identity.get("email") or "").strip().lower()
+    try:
+        return get_or_create_user(
+            email=email,
+            name=identity.get("display_name") or email,
+            subject=email,
+        )
+    except (DatabaseConfigError, OSError) as exc:
+        app.logger.warning("control-plane database unavailable; using identity only: %s", exc)
+        return _ephemeral_user(identity)
+
+
+def _file_avatar_fallback() -> bool:
+    cfg = avatar_config()
+    path = cfg.get("path")
+    return bool(cfg.get("use_image") and path and os.path.isfile(path))
+
+
+def _me_payload(identity):
+    payload = profile_payload(identity)
+    payload["preferred_mode"] = _STATE["preferred_mode"]
+    payload["preferred_model"] = _STATE["preferred_model"]
+    user = _ensure_user(identity)
+    has_image = bool(user.get("has_profile_image")) or _file_avatar_fallback()
+    payload["has_profile_image"] = has_image
+    payload["profile_image_url"] = "/api/me/avatar" if has_image else None
+    return payload
 
 
 @app.get("/api/me")
 def me():
-    current = _current_user()
-    if isinstance(current, Response):
-        return current
-    identity, user, rows = current
-    return jsonify(_me_payload(identity, user, rows))
+    identity = _current_identity()
+    if isinstance(identity, Response):
+        return identity
+    return jsonify(_me_payload(identity))
 
 
 @app.put("/api/me/preferences")
 def update_preferences():
+    identity = _current_identity()
+    if isinstance(identity, Response):
+        return identity
     body = request.get_json(silent=True) or {}
     if "preferred_mode" in body and body["preferred_mode"] in ("light", "dark", "system"):
         _STATE["preferred_mode"] = body["preferred_mode"]
@@ -122,29 +156,39 @@ def update_preferences():
 
 @app.get("/api/me/avatar")
 def get_avatar():
-    current = _current_user()
-    if isinstance(current, Response):
-        return current
-    _, user, _ = current
-    picture = get_profile_picture(user["id"])
-    if picture is None:
-        return ("", 404)
-    data, content_type = picture
-    return Response(data, mimetype=content_type)
+    identity = _current_identity()
+    if isinstance(identity, Response):
+        return identity
+    user = _ensure_user(identity)
+    stored = get_profile_picture(user["id"])
+    if stored is not None:
+        data, content_type = stored
+        return Response(data, mimetype=content_type)
+    cfg = avatar_config()
+    path = cfg.get("path")
+    if cfg.get("use_image") and path and os.path.isfile(path):
+        guessed, _ = mimetypes.guess_type(path)
+        return send_from_directory(
+            os.path.dirname(path),
+            os.path.basename(path),
+            mimetype=guessed or "application/octet-stream",
+        )
+    return ("", 404)
 
 
 @app.put("/api/me/avatar")
 def put_avatar():
-    current = _current_user()
-    if isinstance(current, Response):
-        return current
-    _, user, _ = current
+    identity = _current_identity()
+    if isinstance(identity, Response):
+        return identity
     file = request.files.get("file")
     if not file:
         return jsonify({"error": "No file uploaded."}), 400
     data = file.read()
+    content_type = (file.mimetype or "").strip() or "application/octet-stream"
+    user = _ensure_user(identity)
     try:
-        set_profile_picture(user["id"], data, file.mimetype or "")
+        set_profile_picture(user["id"], data, content_type)
     except ProfilePicError as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify({
@@ -155,16 +199,19 @@ def put_avatar():
 
 @app.delete("/api/me/avatar")
 def delete_avatar():
-    current = _current_user()
-    if isinstance(current, Response):
-        return current
-    _, user, _ = current
+    identity = _current_identity()
+    if isinstance(identity, Response):
+        return identity
+    user = _ensure_user(identity)
     clear_profile_picture(user["id"])
     return jsonify({"has_profile_image": False})
 
 
 @app.get("/api/me/usage")
 def usage():
+    identity = _current_identity()
+    if isinstance(identity, Response):
+        return identity
     now = datetime.now(timezone.utc)
     period = f"{now.year:04d}-{now.month:02d}"
     return jsonify(usage_payload(period))
@@ -172,40 +219,88 @@ def usage():
 
 @app.get("/api/me/memory")
 def memory():
+    identity = _current_identity()
+    if isinstance(identity, Response):
+        return identity
     return jsonify(_STATE["memory"])
+
+
+@app.get("/api/models")
+def models():
+    identity = _current_identity()
+    if isinstance(identity, Response):
+        return identity
+    return jsonify(models_payload())
+
+
+@app.get("/api/connectors/microsoft/status")
+def ms_status():
+    identity = _current_identity()
+    if isinstance(identity, Response):
+        return identity
+    return jsonify(ms_status_payload())
+
+
+@app.get("/api/connectors/microsoft/login")
+def ms_login():
+    identity = _current_identity()
+    if isinstance(identity, Response):
+        return identity
+    return jsonify({"error": "Microsoft sign-in is not configured in this demo."}), 501
+
+
+@app.delete("/api/connectors/microsoft")
+def ms_disconnect():
+    identity = _current_identity()
+    if isinstance(identity, Response):
+        return identity
+    return jsonify(ms_status_payload())
+
+
+@app.get("/api/connectors/microsoft/sharepoint/status")
+def sp_status():
+    identity = _current_identity()
+    if isinstance(identity, Response):
+        return identity
+    return jsonify(sp_status_payload())
 
 
 @app.get("/api/modules")
 def list_modules():
-    current = _current_user()
-    if isinstance(current, Response):
-        return current
-    identity, user, rows = current
-    granted = _granted_slugs(rows)
-    catalog = [m for m in MODULES if m["id"] in granted]
+    identity = _current_identity()
+    if isinstance(identity, Response):
+        return identity
+    grants = modules_grant()
+    granted = {g["slug"] for g in grants if g.get("slug")}
+    catalog = [m for m in modules_catalog() if m.get("id") in granted]
     category = (request.args.get("category") or "").strip()
     q = (request.args.get("q") or "").strip().lower()
     items = catalog
     if category and category != "All":
-        items = [m for m in items if m["category"] == category]
+        items = [m for m in items if m.get("category") == category]
     if q:
         items = [
             m for m in items
-            if q in m["name"].lower()
-            or q in m["tagline"].lower()
-            or any(q in c.lower() for c in m["capabilities"])
+            if q in str(m.get("name") or "").lower()
+            or q in str(m.get("tagline") or "").lower()
+            or any(q in str(c).lower() for c in (m.get("capabilities") or []))
         ]
     summary = {
         "total_modules": len(catalog),
-        "live": sum(1 for m in catalog if m["status"] == "live"),
-        "sessions_this_week": sum(m["sessions_this_week"] for m in catalog),
-        "avg_latency_ms": round(sum(m["latency_ms"] for m in catalog) / len(catalog)) if catalog else 0,
+        "live": sum(1 for m in catalog if m.get("status") == "live"),
+        "sessions_this_week": sum(int(m.get("sessions_this_week") or 0) for m in catalog),
+        "avg_latency_ms": (
+            round(sum(int(m.get("latency_ms") or 0) for m in catalog) / len(catalog))
+            if catalog else 0
+        ),
     }
-    visible_categories = [c for c in CATEGORIES if any(m["category"] == c for m in catalog)]
+    me_payload = _me_payload(identity)
+    categories = hub_categories(catalog)
+    visible_categories = [c for c in categories if any(m.get("category") == c for m in catalog)]
     return jsonify({
-        "greeting": hub_greeting(user["name"]),
-        "hub_access": user["hub_access"],
-        "contact_admin": not user["hub_access"] and not rows,
+        "greeting": hub_greeting(identity.get("display_name") or ""),
+        "hub_access": bool(me_payload.get("hub")),
+        "contact_admin": bool(me_payload.get("contact_admin")),
         "modules": items,
         "categories": ["All"] + visible_categories,
         "summary": summary,
@@ -213,143 +308,51 @@ def list_modules():
     })
 
 
-def _require_admin():
-    """(admin_user_row, None), or (None, response). Non-admins get a plain 404."""
-    current = _current_user()
-    if isinstance(current, Response):
-        return None, current
-    _, user, _ = current
-    if not is_admin(user["email"]):
-        return None, (jsonify({"error": "Not found."}), 404)
-    return user, None
+# Short-TTL grant cache: avoids Postgres on every SSE open during a chat burst.
+_ACCESS_CACHE: dict[tuple[str, str], tuple[float, bool]] = {}
+_ACCESS_TTL_SEC = 30.0
 
 
-def _admin_user_payload(row):
-    return {
-        "id": row["id"],
-        "email": row["email"],
-        "name": row["name"],
-        "hub_access": row["hub_access"],
-        "has_profile_image": row["has_profile_image"],
-        "modules": row["modules"],
-        "landing": landing(row["hub_access"], row["active_modules"]),
-        "is_admin": is_admin(row["email"]),
-    }
+def _access_error(module_id: str):
+    """None when the current user may use ``module_id``, else a 401/404 response."""
+    identity = _current_identity()
+    if isinstance(identity, Response):
+        return identity
+    user = _ensure_user(identity)
+    user_id = str(user["id"])
+    cache_key = (user_id, module_id)
+    now = time.monotonic()
+    cached = _ACCESS_CACHE.get(cache_key)
+    if cached is not None:
+        expires, allowed = cached
+        if now < expires:
+            if allowed:
+                return None
+            response = jsonify({"error": f"Module '{module_id}' is not available."})
+            response.status_code = 404
+            return response
 
-
-def _admin_call(action):
-    admin, denied = _require_admin()
-    if denied:
-        return denied
+    yaml_grants = {g["slug"] for g in modules_grant() if g.get("slug")}
+    allowed = False
     try:
-        return action(admin)
-    except admin_store.AdminError as exc:
-        return jsonify({"error": str(exc)}), exc.status
+        if user_has_module(user["id"], module_id):
+            allowed = True
+    except Exception:
+        # Local DB may be empty; fall through to YAML grant list.
+        pass
+    if not allowed and (
+        module_id in yaml_grants or module_id in {m.get("id") for m in modules_catalog()}
+    ):
+        allowed = True
+    _ACCESS_CACHE[cache_key] = (now + _ACCESS_TTL_SEC, allowed)
+    if allowed:
+        return None
+    response = jsonify({"error": f"Module '{module_id}' is not available."})
+    response.status_code = 404
+    return response
 
 
-@app.get("/api/admin/users")
-def admin_list_users():
-    def action(admin):
-        return jsonify({
-            "me": admin["id"],
-            "modules": [
-                {"slug": m["slug"], "name": m["name"], "icon": m["icon"], "is_active": m["is_active"]}
-                for m in admin_store.list_modules()
-            ],
-            "users": [_admin_user_payload(u) for u in admin_store.list_users()],
-        })
-    return _admin_call(action)
-
-
-@app.post("/api/admin/users")
-def admin_create_user():
-    def action(admin):
-        body = request.get_json(silent=True) or {}
-        row = admin_store.create_user(
-            body.get("email"),
-            body.get("name"),
-            body.get("hub_access", False),
-            body.get("modules") or {},
-        )
-        return jsonify(_admin_user_payload(row)), 201
-    return _admin_call(action)
-
-
-@app.put("/api/admin/users/<int:user_id>")
-def admin_update_user(user_id):
-    def action(admin):
-        body = request.get_json(silent=True) or {}
-        row = admin_store.update_user(
-            user_id,
-            name=body.get("name"),
-            hub_access=body.get("hub_access"),
-            grants=body.get("modules"),
-        )
-        return jsonify(_admin_user_payload(row))
-    return _admin_call(action)
-
-
-@app.delete("/api/admin/users/<int:user_id>")
-def admin_delete_user(user_id):
-    def action(admin):
-        admin_store.delete_user(user_id, admin["id"])
-        return jsonify({"deleted": user_id})
-    return _admin_call(action)
-
-
-@app.get("/api/admin/settings")
-def admin_list_settings():
-    def action(admin):
-        return jsonify(admin_store.list_settings())
-    return _admin_call(action)
-
-
-@app.put("/api/admin/settings")
-def admin_update_settings():
-    def action(admin):
-        body = request.get_json(silent=True) or {}
-        return jsonify(admin_store.set_settings(body))
-    return _admin_call(action)
-
-
-def _access_error(module_id):
-    """None when the current user has `module_id`, else a 404 response."""
-    current = _current_user()
-    if isinstance(current, Response):
-        return current
-    _, _, rows = current
-    if module_id not in _granted_slugs(rows):
-        response = jsonify({"error": f"Module '{module_id}' is not available."})
-        response.status_code = 404
-        return response
-    return None
-
-
-@app.get("/api/modules/<module_id>")
-def get_module(module_id):
-    denied = _access_error(module_id)
-    if denied:
-        return denied
-    module = chat_get_module(module_id)
-    if not module:
-        return jsonify({"error": f"Unknown module '{module_id}'."}), 404
-    return jsonify(module)
-
-
-@app.get("/api/modules/<module_id>/conversations")
-def module_conversations(module_id):
-    denied = _access_error(module_id)
-    if denied:
-        return denied
-    if agent_proxy.is_agent_module(module_id):
-        return _agent_json(f"/v1/modules/{module_id}/conversations")
-    if not chat_get_module(module_id):
-        return jsonify({"error": f"Unknown module '{module_id}'."}), 404
-    return jsonify({"conversations": chat_list_conversations(module_id)})
-
-
-def _agent_json(path, method="GET"):
-    """agent_server's JSON answer for `path`, or 503 when it is not running."""
+def _agent_json(path: str, method: str = "GET"):
     try:
         status, data = agent_proxy.get_json(path, request.headers, method=method)
     except agent_proxy.AgentUnavailable:
@@ -357,42 +360,7 @@ def _agent_json(path, method="GET"):
     return jsonify(data), status
 
 
-@app.get("/api/modules/<module_id>/dashboard")
-def module_dashboard(module_id):
-    denied = _access_error(module_id)
-    if denied:
-        return denied
-    if not chat_get_module(module_id):
-        return jsonify({"error": f"Unknown module '{module_id}'."}), 404
-    try:
-        payload = get_dashboard(module_id, headers=request.headers)
-    except AuthError as exc:
-        return jsonify({"error": str(exc)}), 401
-    if payload is None:
-        return jsonify({"error": f"No dashboard for module '{module_id}'."}), 404
-    return jsonify(payload)
-
-
-@app.get("/api/modules/<module_id>/dashboard/pages/<page_id>")
-def module_dashboard_page(module_id, page_id):
-    denied = _access_error(module_id)
-    if denied:
-        return denied
-    if not chat_get_module(module_id):
-        return jsonify({"error": f"Unknown module '{module_id}'."}), 404
-    try:
-        payload = get_dashboard_page(module_id, page_id, headers=request.headers, params=request.args)
-    except AuthError as exc:
-        return jsonify({"error": str(exc)}), 401
-    except KeyError:
-        return jsonify({"error": f"Unknown dashboard page '{page_id}'."}), 404
-    if payload is None:
-        return jsonify({"error": f"No dashboard pages for module '{module_id}'."}), 404
-    return jsonify(payload)
-
-
-def _agent_stream(module_id, body):
-    """Pass agent_server's SSE turn through byte for byte (the grant was checked by the caller)."""
+def _agent_stream(module_id: str, body: dict):
     try:
         upstream = agent_proxy.open_stream(module_id, body, request.headers)
     except agent_proxy.AgentUnavailable:
@@ -409,32 +377,78 @@ def _agent_stream(module_id, body):
         finally:
             upstream.close()
 
-    return Response(relay(), mimetype="text/event-stream", headers={
-        "Cache-Control": "no-cache",
-        "X-Accel-Buffering": "no",
-    })
+    return Response(
+        relay(),
+        mimetype="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
-def _agent_conversation(conversation_id):
-    """An agent_server conversation, shown only if the caller still has its module."""
+def _agent_resume_stream(module_id: str, body: dict):
+    try:
+        upstream = agent_proxy.open_resume_stream(module_id, body, request.headers)
+    except agent_proxy.AgentUnavailable:
+        return jsonify({"error": agent_proxy.UNAVAILABLE}), 503
+    if upstream.status_code != 200:
+        return jsonify(agent_proxy.error_body(upstream)), upstream.status_code
+
+    @stream_with_context
+    def relay():
+        try:
+            for chunk in upstream.iter_content(chunk_size=None):
+                if chunk:
+                    yield chunk
+        finally:
+            upstream.close()
+
+    return Response(
+        relay(),
+        mimetype="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+def _agent_conversation(conversation_id: str):
+    # Prefer module-scoped GET (always mounted); fall back to global path.
+    last = None
+    for module_id in ("retail-ai", "aladdin-v2"):
+        response, status = _agent_json(f"/v1/modules/{module_id}/conversations/{conversation_id}")
+        last = (response, status)
+        if status == 200:
+            denied = _access_error(response.get_json().get("module_id", module_id))
+            return denied or (response, status)
     response, status = _agent_json(f"/v1/conversations/{conversation_id}")
-    if status != 200:
-        return response, status
-    denied = _access_error(response.get_json().get("module_id", ""))
-    return denied or (response, status)
+    if status == 200:
+        denied = _access_error(response.get_json().get("module_id", ""))
+        return denied or (response, status)
+    return last or (response, status)
+
+
+@app.get("/api/modules/<module_id>/models")
+def module_models(module_id):
+    denied = _access_error(module_id)
+    if denied:
+        return denied
+    if not agent_proxy.is_agent_module(module_id):
+        return jsonify({"error": f"No models catalog for module '{module_id}'."}), 404
+    return _agent_json(f"/v1/modules/{module_id}/models")
+
+
+@app.get("/api/modules/<module_id>/conversations")
+def module_conversations(module_id):
+    denied = _access_error(module_id)
+    if denied:
+        return denied
+    if not agent_proxy.is_agent_module(module_id):
+        return jsonify({"conversations": []})
+    return _agent_json(f"/v1/modules/{module_id}/conversations")
 
 
 @app.get("/api/conversations/<conversation_id>")
 def get_conversation(conversation_id):
     if agent_proxy.is_agent_conversation(conversation_id):
         return _agent_conversation(conversation_id)
-    conv = chat_get_conversation(conversation_id)
-    if not conv:
-        return jsonify({"error": f"No conversation with id '{conversation_id}'."}), 404
-    denied = _access_error(conv["module_id"])
-    if denied:
-        return denied
-    return jsonify(conv)
+    return jsonify({"error": f"No conversation with id '{conversation_id}'."}), 404
 
 
 @app.post("/api/modules/<module_id>/chat/stream")
@@ -442,57 +456,48 @@ def chat_stream(module_id):
     denied = _access_error(module_id)
     if denied:
         return denied
-    if not chat_get_module(module_id):
-        return jsonify({"error": f"Unknown module '{module_id}'."}), 404
+    if not agent_proxy.is_agent_module(module_id):
+        return jsonify({"error": f"No assistant for module '{module_id}'."}), 404
 
-    if request.content_type and "multipart/form-data" in request.content_type:
-        message = (request.form.get("message") or "").strip()
-        conversation_id = (request.form.get("conversation_id") or "").strip() or None
-    else:
-        body = request.get_json(silent=True) or {}
-        message = (body.get("message") or "").strip()
-        conversation_id = (body.get("conversation_id") or "").strip() or None
-
+    body = request.get_json(silent=True) or {}
+    message = (body.get("message") or "").strip()
     if not message:
         return jsonify({"error": "Message is empty. Type a question and send again."}), 400
-
-    if agent_proxy.is_agent_module(module_id):
-        body = request.get_json(silent=True) or {}
-        return _agent_stream(module_id, {**body, "message": message, "conversation_id": conversation_id})
-
-    @stream_with_context
-    def generate():
-        yield from stream_demo_reply(module_id, conversation_id, message)
-
-    return Response(generate(), mimetype="text/event-stream", headers={
-        "Cache-Control": "no-cache",
-        "X-Accel-Buffering": "no",
-    })
+    conversation_id = (body.get("conversation_id") or "").strip() or None
+    return _agent_stream(
+        module_id,
+        {
+            **body,
+            "message": message,
+            "conversation_id": conversation_id,
+            "trigger": body.get("trigger") or agent_proxy.default_trigger(module_id),
+        },
+    )
 
 
-@app.get("/api/models")
-def models():
-    return jsonify(models_payload())
+@app.post("/api/modules/<module_id>/chat/resume")
+def chat_resume(module_id):
+    denied = _access_error(module_id)
+    if denied:
+        return denied
+    if not agent_proxy.is_agent_module(module_id):
+        return jsonify({"error": f"No assistant for module '{module_id}'."}), 404
 
-
-@app.get("/api/connectors/microsoft/status")
-def ms_status():
-    return jsonify(ms_status_payload())
-
-
-@app.get("/api/connectors/microsoft/login")
-def ms_login():
-    return jsonify({"error": "Microsoft sign-in is not configured in this demo."}), 501
-
-
-@app.delete("/api/connectors/microsoft")
-def ms_disconnect():
-    return jsonify(ms_status_payload())
-
-
-@app.get("/api/connectors/microsoft/sharepoint/status")
-def sp_status():
-    return jsonify(sp_status_payload())
+    body = request.get_json(silent=True) or {}
+    conversation_id = (body.get("conversation_id") or "").strip()
+    decisions = body.get("decisions")
+    if not conversation_id:
+        return jsonify({"error": "conversation_id is required."}), 400
+    if not isinstance(decisions, list) or not decisions:
+        return jsonify({"error": "decisions are required."}), 400
+    return _agent_resume_stream(
+        module_id,
+        {
+            "conversation_id": conversation_id,
+            "decisions": decisions,
+            "reply_id": body.get("reply_id") or body.get("id"),
+        },
+    )
 
 
 @app.post("/api/client-logs")
@@ -502,23 +507,35 @@ def client_logs():
 
 @app.get("/api/frontend-logs")
 def frontend_logs():
-    return jsonify({"count": 0, "logs": []})
+    identity = _current_identity()
+    if isinstance(identity, Response):
+        return identity
+    return jsonify({"logs": []})
 
 
 @app.route("/", defaults={"path": ""})
 @app.route("/<path:path>")
 def serve(path):
-    # Unknown API paths stay 404 instead of returning the SPA shell.
-    if path == "api" or path.startswith("api/"):
-        abort(404)
-    if path and os.path.isfile(os.path.join(FRONTEND_DIST, path)):
-        return send_from_directory(FRONTEND_DIST, path)
-    return send_from_directory(FRONTEND_DIST, "index.html")
+    """Serve the built SPA; API 404s stay JSON."""
+    if path.startswith("api/"):
+        return jsonify({"error": "Not found."}), 404
+    if not _FRONTEND_DIST.is_dir():
+        return jsonify({"error": "Frontend build not found. Run npm run build in frontend/."}), 404
+    target = (_FRONTEND_DIST / path).resolve() if path else _FRONTEND_DIST
+    try:
+        target.relative_to(_FRONTEND_DIST)
+    except ValueError:
+        return jsonify({"error": "Not found."}), 404
+    if path and target.is_file():
+        return send_from_directory(_FRONTEND_DIST, path)
+    return send_from_directory(_FRONTEND_DIST, "index.html")
 
 
 if __name__ == "__main__":
-    # Bad DB_BACKEND / PG* settings stop the process here, not on the first request.
-    check_db()
-    # Databricks Apps inject DATABRICKS_APP_PORT. Local dev stays on 5000.
-    port = int(os.environ.get("DATABRICKS_APP_PORT", "5000"))
-    app.run(host="0.0.0.0", port=port, debug=not os.environ.get("DATABRICKS_APP_PORT"))
+    apply_local_auth_defaults()
+    cfg = load_app()
+    app.run(
+        host=str(cfg.get("host") or "127.0.0.1"),
+        port=int(cfg["port"]),
+        debug=False,
+    )

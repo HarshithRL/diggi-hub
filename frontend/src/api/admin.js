@@ -1,16 +1,21 @@
 import { del, get, post, put } from "./client.js";
 
-/** Users, their module grants and the module list. Admin only — GET /api/admin/users */
+/** Full access snapshot — GET /api/admin/users (admin only). */
 export function users() {
   return get("/admin/users");
 }
 
-/** { email, name?, hub_access, modules: { slug: permission } } — POST /api/admin/users */
+/** Alias for the access-management page. */
+export function access() {
+  return get("/admin/access");
+}
+
+/** { email, name?, modules?, module_models? } — POST /api/admin/users */
 export function createUser(body) {
   return post("/admin/users", body);
 }
 
-/** Any of { name, hub_access, modules } — PUT /api/admin/users/:id. `modules` replaces all grants. */
+/** { name?, is_active?, modules?, module_models? } — PUT /api/admin/users/:id */
 export function updateUser(id, body) {
   return put(`/admin/users/${id}`, body);
 }
@@ -20,12 +25,7 @@ export function deleteUser(id) {
   return del(`/admin/users/${id}`);
 }
 
-/** Hub-wide settings — GET /api/admin/settings */
-export function settings() {
-  return get("/admin/settings");
-}
-
-/** Partial update of allowlisted hub settings — PUT /api/admin/settings */
-export function updateSettings(body) {
-  return put("/admin/settings", body);
+/** Replace module-level model allowlist — PUT /api/admin/modules/:id/models */
+export function setModuleModels(moduleId, modelIds) {
+  return put(`/admin/modules/${moduleId}/models`, { model_ids: modelIds });
 }

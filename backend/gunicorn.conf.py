@@ -1,8 +1,6 @@
-"""gunicorn settings for the Databricks App (app.yaml). Local dev still runs `python backend/app.py`.
+"""gunicorn settings for the Databricks App (app.yaml). Local dev runs `python backend/app.py`.
 
-Paths are absolute from this file, so they do not depend on the App's working directory.
-One worker: preferences and the identity/client caches live in process memory. gthread keeps
-SSE chat and file downloads from blocking each other.
+Paths are absolute from this file. One worker: preferences and identity caches live in process memory.
 """
 
 import os
@@ -34,14 +32,7 @@ errorlog = "-"
 
 
 def on_starting(server):
-    """Once, in the master, before workers fork: fail fast on bad DB settings, then set up Lakebase."""
-    from db.store import check_db, resolve_backend
+    """Apply local CLI profile default from auth.yml when the env var is unset."""
+    from config import apply_local_auth_defaults
 
-    check_db()
-    if resolve_backend() == "lakebase":
-        from db.bootstrap import bootstrap_lakebase
-        from platform_databricks.client import clear_client_cache
-
-        bootstrap_lakebase()
-        # Workers fork from here: don't hand them the master's HTTP sessions.
-        clear_client_cache()
+    apply_local_auth_defaults()

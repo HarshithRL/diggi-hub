@@ -1,136 +1,139 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assistantReducer, createInitialState } from "./assistantReducer.js";
+import { assistantReducer, createInitialState, turnsFromMessages } from "./assistantReducer.js";
 
-const init = () => createInitialState();
+const init = (opts) => createInitialState(opts);
 
-test("retry plays steps one tick at a time, then adds a version", () => {
-  let s = assistantReducer(init(), { type: "retry", turnId: "a", chatId: "week47" });
-  assert.equal(s.running.step, 1);
-  assert.equal(s.running.total, 5);
-  assert.equal(s.ui.a.thoughtOpen, true);
-  for (let i = 0; i < 4; i++) s = assistantReducer(s, { type: "tick" });
-  assert.equal(s.running.step, 5);
-  assert.equal(s.ui.a?.version, undefined, "no new version before the last tick");
-  s = assistantReducer(s, { type: "tick" });
-  assert.equal(s.running, null);
-  assert.deepEqual(s.ui.a.version, { cur: 2, total: 2 });
+const MODELS_PAYLOAD = {
+  default: "default",
+  models: [
+    { id: "claude-haiku-4-5", label: "Claude Haiku 4.5", family: "anthropic", description: "Fast Claude", is_default: true },
+    { id: "claude-sonnet-4-6", label: "Claude Sonnet 4.6", family: "anthropic", description: "Primary model", is_default: false },
+    { id: "gpt-5-6-luna", label: "GPT-5.6 Luna", family: "openai", description: "Luna", is_default: false },
+  ],
+  aliases: [
+    { id: "default", target: "claude-haiku-4-5", label: "Default · Claude Haiku 4.5", family: "anthropic", description: "Fast Claude" },
+    { id: "reasoning", target: "gpt-5-6-luna", label: "Reasoning · GPT-5.6 Luna", family: "openai", description: "Luna" },
+  ],
+};
+
+test("models-loaded populates models & aliases and falls back when selectedModelId is unknown", () => {
+  let s = assistantReducer(init({ selectedModelId: "gpt-5" }), { type: "models-loaded", payload: MODELS_PAYLOAD });
+  assert.equal(s.selectedModelId, "default");
+  assert.equal(s.models.length, 5);
+  assert.equal(s.models.some((m) => m.id === "gpt-5"), false);
+
+  s = assistantReducer(s, { type: "toggle-model-menu" });
+  assert.equal(s.modelMenuOpen, true);
+  s = assistantReducer(s, { type: "pick-model", modelId: "claude-sonnet-4-6" });
+  assert.equal(s.selectedModelId, "claude-sonnet-4-6");
+  assert.equal(s.modelMenuOpen, false);
+
+  // Preserves valid selection across reload.
+  s = assistantReducer(s, { type: "models-loaded", payload: MODELS_PAYLOAD });
+  assert.equal(s.selectedModelId, "claude-sonnet-4-6");
 });
 
-test("versions move within bounds", () => {
-  let s = assistantReducer(init(), { type: "retry", turnId: "a", chatId: "week47" });
-  for (let i = 0; i < 5; i++) s = assistantReducer(s, { type: "tick" });
-  s = assistantReducer(s, { type: "version", turnId: "a", delta: -1 });
-  assert.equal(s.ui.a.version.cur, 1);
-  s = assistantReducer(s, { type: "version", turnId: "a", delta: -1 });
-  assert.equal(s.ui.a.version.cur, 1, "cannot go below 1");
-  s = assistantReducer(s, { type: "version", turnId: "a", delta: 1 });
-  s = assistantReducer(s, { type: "version", turnId: "a", delta: 1 });
-  assert.equal(s.ui.a.version.cur, 2, "cannot go above total");
+test("streaming turn promotes pending chat on start and maps steps, tokens, table, sources and done", () => {
+  const tempChatId = "pending_t1";
+  let s = assistantReducer(init({ selectedModelId: "reasoning" }), {
+    type: "send-start",
+    chatId: tempChatId,
+    turnId: "t1",
+    text: "  Scrap savings?  ",
+    modelId: "reasoning",
+    nowMs: 1700000000000,
+  });
+  assert.equal(s.running.chatId, tempChatId);
+  assert.equal(s.threads[tempChatId][0].ask, "Scrap savings?");
+
+  const realId = "cv_" + "a".repeat(32);
+  s = assistantReducer(s, { type: "stream-started", tempChatId, conversationId: realId, turnId: "t1" });
+  assert.equal(s.running.chatId, realId);
+  assert.equal(s.threads[tempChatId], undefined);
+  assert.equal(s.threads[realId].length, 1);
+
+  s = assistantReducer(s, { type: "stream-event", chatId: realId, turnId: "t1", event: { type: "step", id: "s1", label: "Reading scrap" } });
+  s = assistantReducer(s, { type: "stream-event", chatId: realId, turnId: "t1", event: { type: "step-done", id: "s1" } });
+  s = assistantReducer(s, { type: "stream-event", chatId: realId, turnId: "t1", event: { type: "thought-done", seconds: 1.4 } });
+  s = assistantReducer(s, { type: "stream-event", chatId: realId, turnId: "t1", event: { type: "token", text: "First para.\n\nSecond para." } });
+  s = assistantReducer(s, {
+    type: "stream-event",
+    chatId: realId,
+    turnId: "t1",
+    event: { type: "table", table: { head: ["Cat", "EUR"], rows: [["A", "€266k"]] } },
+  });
+  s = assistantReducer(s, {
+    type: "stream-event",
+    chatId: realId,
+    turnId: "t1",
+    event: { type: "sources", items: [{ label: "Scrap", to: "/aladdin-v2/scrap" }] },
+  });
+  s = assistantReducer(s, {
+    type: "stream-event",
+    chatId: realId,
+    turnId: "t1",
+    event: { type: "followups", items: ["Next?"] },
+  });
+  s = assistantReducer(s, {
+    type: "stream-event",
+    chatId: realId,
+    turnId: "t1",
+    event: { type: "done", id: "a_1", meta: { model: "gpt-5-6-luna" } },
+  });
+
+  const turn = s.threads[realId][0];
+  assert.equal(turn.running, false);
+  assert.equal(turn.model, "gpt-5-6-luna");
+  assert.deepEqual(turn.paragraphs, ["First para.", "Second para."]);
+  assert.deepEqual(turn.artifactIds, ["t1-table", "t1-sources"]);
+  assert.deepEqual(s.artifactsByChat[realId]["t1-table"].data.columns, ["Cat", "EUR"]);
+  assert.deepEqual(s.followupsByChat[realId], ["Next?"]);
+  assert.equal(s.running, null);
+});
+
+test("stream error records error message and stops running", () => {
+  const cid = "cv_" + "b".repeat(32);
+  let s = assistantReducer(init(), { type: "send-start", chatId: cid, turnId: "t2", text: "Hi" });
+  s = assistantReducer(s, {
+    type: "stream-event",
+    chatId: cid,
+    turnId: "t2",
+    event: { type: "error", message: "Model unavailable" },
+  });
+  assert.equal(s.running, null);
+  assert.equal(s.threads[cid][0].running, false);
+  assert.equal(s.threads[cid][0].error, "Model unavailable");
+});
+
+test("turnsFromMessages converts agent_server history messages to turns and artifacts", () => {
+  const { turns, artifacts } = turnsFromMessages([
+    { id: "u1", role: "user", text: "Show scrap" },
+    {
+      id: "a1",
+      role: "assistant",
+      text: "Here are the numbers.",
+      steps: [{ id: "s1", label: "Reading scrap", done: true }],
+      table: { head: ["Cause", "EUR"], rows: [["Edge", "€10k"]] },
+      sources: [{ label: "Scrap", to: "/aladdin-v2/scrap" }],
+    },
+  ]);
+  assert.equal(turns.length, 1);
+  assert.equal(turns[0].ask, "Show scrap");
+  assert.deepEqual(turns[0].paragraphs, ["Here are the numbers."]);
+  assert.deepEqual(turns[0].artifactIds, ["a1-table", "a1-sources"]);
+  assert.equal(artifacts["a1-table"].kind, "table");
+  assert.equal(artifacts["a1-sources"].kind, "doc");
 });
 
 test("feedback toggles and clears the reason", () => {
-  let s = assistantReducer(init(), { type: "feedback", turnId: "a", value: "down" });
-  assert.equal(s.ui.a.feedback, "down");
-  s = assistantReducer(s, { type: "reason", turnId: "a", reason: "Too long" });
-  assert.equal(s.ui.a.reason, "Too long");
-  s = assistantReducer(s, { type: "feedback", turnId: "a", value: "down" });
-  assert.equal(s.ui.a.feedback, null, "same button again clears it");
-  assert.equal(s.ui.a.reason, null);
-  s = assistantReducer(s, { type: "feedback", turnId: "a", value: "up" });
-  assert.equal(s.ui.a.feedback, "up");
-});
-
-test("thought toggle starts from the turn's default", () => {
-  let s = assistantReducer(init(), { type: "toggle-thought", turnId: "a" }); // a opens by default, so this closes it
-  assert.equal(s.ui.a.thoughtOpen, false);
-  s = assistantReducer(s, { type: "toggle-thought", turnId: "b" }); // b is closed by default, so this opens it
-  assert.equal(s.ui.b.thoughtOpen, true);
-});
-
-test("send adds a turn and starts a send run in the target chat", () => {
-  const s = assistantReducer(init(), {
-    type: "send",
-    text: "  Hello  ",
-    turnId: "t1",
-    chatId: "week47",
-    isNew: false,
-  });
-  const turns = s.threads.week47;
-  assert.equal(turns.at(-1).id, "t1");
-  assert.equal(turns.at(-1).ask, "Hello");
-  assert.equal(s.running.kind, "send");
-  assert.equal(s.running.chatId, "week47");
-});
-
-test("send to the new chat creates the chat, keeps the project and clears the picker", () => {
-  let s = assistantReducer(init(), { type: "pick-project", projectId: "p2" });
-  s = assistantReducer(s, {
-    type: "send",
-    text: "Which scrap project first and why",
-    turnId: "t2",
-    chatId: "c1",
-    isNew: true,
-    projectId: "p2",
-  });
-  assert.equal(s.chats.c1.projectId, "p2");
-  assert.equal(s.chats.c1.group, "Today");
-  assert.equal(s.threads.c1.length, 1);
-  assert.equal(s.newProjectId, null);
-  assert.equal(s.openProjects.p2, true);
-});
-
-test("empty send is ignored", () => {
-  const s0 = init();
-  assert.equal(assistantReducer(s0, { type: "send", text: "   ", turnId: "x", chatId: "week47", isNew: false }), s0);
-});
-
-test("reset-transient keeps a run for the same chat, drops one for another", () => {
-  let s = assistantReducer(init(), { type: "retry", turnId: "a", chatId: "week47" });
-  assert.ok(assistantReducer(s, { type: "reset-transient", chatId: "week47" }).running);
-  assert.equal(assistantReducer(s, { type: "reset-transient", chatId: "line2" }).running, null);
-});
-
-test("artifact selection opens the panel and resets the copy flag", () => {
-  let s = assistantReducer(init(), { type: "toggle-artifacts" });
-  assert.equal(s.artifactsOpen, false);
-  s = assistantReducer(s, { type: "copy-artifact" });
-  s = assistantReducer(s, { type: "select-artifact", artifactId: "query" });
-  assert.equal(s.artifactsOpen, true);
-  assert.equal(s.artifactId, "query");
-  assert.equal(s.artifactCopied, false);
-});
-
-test("search and project toggles", () => {
-  let s = assistantReducer(init(), { type: "search", query: "line" });
-  assert.equal(s.query, "line");
-  s = assistantReducer(s, { type: "toggle-project", projectId: "p1" });
-  assert.equal(s.openProjects.p1, false);
-  s = assistantReducer(s, { type: "reveal-project", projectId: "p3" });
-  assert.equal(s.query, "", "reveal clears the search");
-  assert.equal(s.openProjects.p3, true);
-});
-
-test("unknown actions return the same state object", () => {
-  const s0 = init();
-  assert.equal(assistantReducer(s0, { type: "nope" }), s0);
-});
-
-test("reducer does not mutate the previous state", () => {
-  const s0 = init();
-  const snapshot = JSON.stringify(s0);
-  assistantReducer(s0, { type: "retry", turnId: "a", chatId: "week47" });
-  assistantReducer(s0, { type: "feedback", turnId: "a", value: "up" });
-  assert.equal(JSON.stringify(s0), snapshot);
-});
-
-test("sidebar preference is stored as open, closed or null", () => {
-  let s = init();
-  assert.equal(s.sidePref, null);
-  s = assistantReducer(s, { type: "sidebar-pref", value: "closed" });
-  assert.equal(s.sidePref, "closed");
-  const same = assistantReducer(s, { type: "sidebar-pref", value: "closed" });
-  assert.equal(same, s, "same value keeps the same object");
-  assert.equal(assistantReducer(s, { type: "sidebar-pref", value: null }).sidePref, null);
-  assert.equal(createInitialState("open").sidePref, "open");
+  const cid = "cv_" + "c".repeat(32);
+  let s = assistantReducer(init(), { type: "send-start", chatId: cid, turnId: "t1", text: "Q" });
+  s = assistantReducer(s, { type: "feedback", turnId: "t1", value: "down" });
+  assert.equal(s.ui.t1.feedback, "down");
+  s = assistantReducer(s, { type: "reason", turnId: "t1", reason: "Too long" });
+  assert.equal(s.ui.t1.reason, "Too long");
+  s = assistantReducer(s, { type: "feedback", turnId: "t1", value: "down" });
+  assert.equal(s.ui.t1.feedback, null);
+  assert.equal(s.ui.t1.reason, null);
 });
