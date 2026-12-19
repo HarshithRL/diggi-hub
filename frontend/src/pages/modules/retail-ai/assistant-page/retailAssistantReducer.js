@@ -357,7 +357,7 @@ function buildSeedState() {
     chatProjects: {},
     openProjects: {},
     artifactId: null,
-    artifactsOpen: false,
+    artifactsOpen: true,
     artifactView: "table",
     menuOpen: false,
     modelMenuOpen: false,
@@ -389,7 +389,7 @@ export function createLiveInitialState({ selectedModelId = "default" } = {}) {
     chatProjects: {},
     openProjects: {},
     artifactId: null,
-    artifactsOpen: false,
+    artifactsOpen: true,
     artifactView: "table",
     menuOpen: false,
     modelMenuOpen: false,
@@ -437,13 +437,10 @@ function addArtifact(state, chatId, turnId, artifact) {
     ...t,
     artifactIds: t.artifactIds.includes(artifact.id) ? t.artifactIds : [...t.artifactIds, artifact.id],
   }));
-  const shouldOpen = ["dashboard", "slides", "doc", "worksheet"].includes(artifact.kind);
   return {
     ...next,
     artifactsByChat: { ...next.artifactsByChat, [chatId]: chatArts },
-    artifactId: shouldOpen ? artifact.id : (next.artifactId || artifact.id),
-    artifactsOpen: shouldOpen ? true : next.artifactsOpen,
-    sidePref: shouldOpen && typeof window !== "undefined" && window.innerWidth < 1620 ? "closed" : next.sidePref,
+    artifactId: next.artifactId || artifact.id,
   };
 }
 

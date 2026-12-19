@@ -1,14 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef } from "react";
-import {
-  buildDemoReply,
-  buildDemoResumePlan,
-  buildDemoStreamPlan,
-  demoListConversations,
-  demoListModels,
-  demoLoadConversation,
-  runDemoStream,
-} from "../demoAssistantEngine.js";
-import { DEMO_FAST_MODE } from "../../../../api/retail-ai.js";
+import { buildAnswer, buildPlan, runMockStream } from "../assistant/assistantModel.js";
 import {
   buildSnapshot,
   listConversations,
@@ -27,7 +18,7 @@ import {
 } from "./retailAssistantReducer.js";
 
 const RetailAssistantStoreContext = createContext(null);
-const USE_MOCK = DEMO_FAST_MODE || import.meta.env.VITE_RETAIL_ASSISTANT_MOCK === "1";
+const USE_MOCK = import.meta.env.VITE_RETAIL_ASSISTANT_MOCK === "1";
 const MODEL_KEY = "diggi.retail-ai.assistant.model";
 
 function readStoredModel() {
@@ -60,7 +51,7 @@ function retailPageSnapshot(retailCtx) {
 export function RetailAssistantStoreProvider({ children }) {
   const retailCtx = useRetailAI();
   const [state, dispatch] = useReducer(retailAssistantReducer, undefined, () =>
-    createInitialState({ mock: false, selectedModelId: readStoredModel() }),
+    createInitialState({ mock: USE_MOCK, selectedModelId: readStoredModel() }),
   );
 
   const stateRef = useRef(state);
@@ -70,7 +61,6 @@ export function RetailAssistantStoreProvider({ children }) {
   const cancelRef = useRef(null);
   const cancelsRef = useRef(new Map());
   const loadingRef = useRef(new Set());
-  const pendingMetaRef = useRef(null);
   const seqRef = useRef(0);
 
   useEffect(() => {
@@ -83,17 +73,16 @@ export function RetailAssistantStoreProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    if (USE_MOCK) return undefined;
     let active = true;
-    const modelsFn = USE_MOCK ? demoListModels : listModels;
-    const convsFn = USE_MOCK ? demoListConversations : listConversations;
-    modelsFn()
+    listModels()
       .then((payload) => {
         if (active) dispatch({ type: "models-loaded", payload });
       })
       .catch((err) => {
         if (active) dispatch({ type: "models-error", error: err.message });
       });
-    convsFn()
+    listConversations()
       .then((payload) => {
         if (active) dispatch({ type: "conversations-loaded", conversations: payload?.conversations || [] });
       })
@@ -128,11 +117,11 @@ export function RetailAssistantStoreProvider({ children }) {
   }, [state.artifactLinkCopied]);
 
   const ensureConversationLoaded = useCallback((chatId) => {
+    if (USE_MOCK) return;
     if (!chatId || chatId === NEW_CHAT_ID || chatId.startsWith("pending_")) return;
     if (stateRef.current.loadedChats[chatId] || loadingRef.current.has(chatId)) return;
     loadingRef.current.add(chatId);
-    const loadFn = USE_MOCK ? demoLoadConversation : loadConversation;
-    loadFn(chatId)
+    loadConversation(chatId)
       .then((conversation) => {
         dispatch({ type: "conversation-loaded", conversation });
       })
@@ -157,28 +146,9 @@ export function RetailAssistantStoreProvider({ children }) {
 
   const streamMockAnswer = useCallback((chatId, turnId, prompt) => {
     cancelRef.current?.();
-    const ctx = retailRef.current || {};
-    const reply = buildDemoReply(prompt, {
-      role: ctx.role || "exec",
-      selectedId: ctx.selectedId || "",
-      pageId: "assistant",
-    });
-    const plan = buildDemoStreamPlan(reply);
-    cancelRef.current = runDemoStream(plan, (event) => {
-      if (event.type === "interrupt") {
-        pendingMetaRef.current = {
-          pendingArtifact: event.pendingArtifact,
-          resumeText: event.resumeText,
-        };
-        dispatch({
-          type: "stream-event",
-          chatId,
-          turnId,
-          event: { ...event, conversation_id: chatId },
-        });
-        cancelRef.current = null;
-        return;
-      }
+    const answer = buildAnswer(prompt, retailRef.current);
+    const plan = buildPlan(answer);
+    cancelRef.current = runMockStream(plan, (event) => {
       dispatch({ type: "stream-event", chatId, turnId, event });
       if (event.type === "done" || event.type === "error") cancelRef.current = null;
     });
@@ -224,21 +194,6 @@ export function RetailAssistantStoreProvider({ children }) {
     const pending = stateRef.current.pendingInterrupt;
     if (!pending || stateRef.current.resumeBusy || stateRef.current.running) return;
     const { chatId, turnId, conversation_id: conversationId, id: replyId } = pending;
-    if (USE_MOCK) {
-      dispatch({ type: "resume-start", chatId, turnId });
-      const meta = pendingMetaRef.current || {};
-      pendingMetaRef.current = null;
-      const plan = buildDemoResumePlan(decisions, meta.pendingArtifact, meta.resumeText);
-      cancelRef.current?.();
-      cancelRef.current = runDemoStream(plan, (event) => {
-        dispatch({ type: "stream-event", chatId, turnId, event });
-        if (event.type === "done" || event.type === "error") {
-          dispatch({ type: "resume-done" });
-          cancelRef.current = null;
-        }
-      });
-      return;
-    }
     if (!conversationId) return;
     dispatch({ type: "resume-start", chatId, turnId });
     const cancel = resumeAssistant({ conversationId, decisions, replyId }, (event) => {

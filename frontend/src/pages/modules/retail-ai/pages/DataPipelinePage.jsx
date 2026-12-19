@@ -268,7 +268,7 @@ export default function DataPipelinePage() {
               <div className="rt-h2 rt-mt-sm">Direct downstream ({directDown.length})</div>
               <div className="rt-row" style={{ gap: 4 }}>
                 {directDown.length === 0 ? (
-                  <span className="rt-sub">Terminal sink</span>
+                  <span className="rt-sub">Terminal persona view</span>
                 ) : (
                   directDown.map((n) => (
                     <button key={n.id} type="button" className="rt-ev-chip" onClick={() => setSelectedNodeId(n.id)}>

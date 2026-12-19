@@ -8,9 +8,7 @@ import { BASE_PATH, PAGE_META, ROLES } from "../data.js";
 import { RETAIL_ASSISTANT, retailChatPath } from "../assistant-page/RetailAssistantPage.jsx";
 import { useRetailAssistantStore } from "../assistant-page/useRetailAssistantStore.jsx";
 import { useRetailAI } from "../store.jsx";
-import { SUGGESTIONS_BY_PAGE, pageIdFromPath } from "./assistantModel.js";
-import { buildDemoReply, buildDemoResumePlan, buildDemoStreamPlan, runDemoStream } from "../demoAssistantEngine.js";
-import { DEMO_FAST_MODE } from "../../../../api/retail-ai.js";
+import { SUGGESTIONS_BY_PAGE, buildAnswer, buildPlan, pageIdFromPath, runMockStream } from "./assistantModel.js";
 import InterruptCard from "../../../../components/assistant-chat/InterruptCard.jsx";
 import { buildSnapshot, resumeAssistant, streamAssistant } from "./chatApi.js";
 import { buildPageBrief } from "./pageBrief.js";
@@ -18,7 +16,7 @@ import RetailAssistantThread from "./RetailAssistantThread.jsx";
 
 const STORAGE_KEY = "diggi.retail-ai.assistant.v1";
 const MODES = ["closed", "open", "minimized"];
-const USE_MOCK = DEMO_FAST_MODE || import.meta.env.VITE_RETAIL_ASSISTANT_MOCK === "1";
+const USE_MOCK = import.meta.env.VITE_RETAIL_ASSISTANT_MOCK === "1";
 
 const EMPTY_ANSWER = {
   text: "",
@@ -191,7 +189,6 @@ function RetailAssistantDockView() {
   const [resumeBusy, setResumeBusy] = useState(false);
   const [unread, setUnread] = useState(0);
   const cancels = useRef(new Map());
-  const pendingMetaRef = useRef(null);
   const seq = useRef(0);
   const conversationIdRef = useRef(null);
   const modeRef = useRef(ui.mode);
@@ -263,23 +260,8 @@ function RetailAssistantDockView() {
     }
 
     if (USE_MOCK) {
-      const reply = buildDemoReply(prompt, {
-        role: ctxRef.current?.role || "exec",
-        selectedId: ctxRef.current?.selectedId || "",
-        pageId,
-      });
-      const plan = buildDemoStreamPlan(reply);
-      const cancel = runDemoStream(plan, (event) => {
-        if (event.type === "interrupt") {
-          pendingMetaRef.current = {
-            pendingArtifact: event.pendingArtifact,
-            resumeText: event.resumeText,
-          };
-          onEvent({ ...event, conversation_id: conversationIdRef.current || `dock_${id}` });
-          return;
-        }
-        onEvent(event);
-      });
+      const answer = buildAnswer(prompt, ctxRef.current);
+      const cancel = runMockStream(buildPlan(answer), onEvent);
       cancels.current.set(id, cancel);
       return;
     }
@@ -370,21 +352,6 @@ function RetailAssistantDockView() {
     const id = lastAssistant?.id || `a-resume-${Date.now().toString(36)}`;
     if (lastAssistant) dispatch({ type: "resume-stream", id });
     setInterrupt(null);
-    if (USE_MOCK) {
-      const meta = pendingMetaRef.current || {};
-      pendingMetaRef.current = null;
-      const plan = buildDemoResumePlan(decisions, meta.pendingArtifact, meta.resumeText);
-      const cancel = runDemoStream(plan, (event) => {
-        dispatch({ type: "event", id, event });
-        if (event.type === "done" || event.type === "error") {
-          setInterrupt(null);
-          setResumeBusy(false);
-          cancels.current.delete(id);
-        }
-      });
-      cancels.current.set(id, cancel);
-      return;
-    }
     const cancel = resumeAssistant(
       { conversationId, decisions, replyId },
       (event) => {
@@ -416,7 +383,7 @@ function RetailAssistantDockView() {
       highlightEvidence(evId);
       return;
     }
-    navigate(`${BASE_PATH}/c360/${selectedId || "1006376"}`);
+    navigate(`${BASE_PATH}/c360/${activeCustomer.id}`);
     setTimeout(() => highlightEvidence(evId, false), 120);
   }
 
