@@ -1,4 +1,4 @@
-# Track only backend, agent_server, frontend, packages, config, and test
+# Track only backend, agent_server, frontend, packages, pipeline, config, and test
 # (plus this file and .gitattributes). Ignore everything else.
 /*
 !/.gitignore
@@ -15,6 +15,8 @@
 !/frontend/**
 !/packages/
 !/packages/**
+!/pipeline/
+!/pipeline/**
 !/databricks.yml
 !/app.yaml
 !/requirements.txt
